@@ -182,21 +182,45 @@ def dpsa_circular(src, log):
     return out
 
 
+_OH_FACILITY = re.compile(r"oral health|dental|dentistry|maxillo|odontolog", re.I)
+
+
+def _gauteng_rows(src):
+    """Yield (title, department, institution, package, closing, detail_url) from the all-jobs grid and from
+    each department grid in extra_urls (e.g. DepartmentJobs.aspx?dept=6, Department of Health).
+    The two grids have different columns; the same advert is only returned once."""
+    seen = set()
+    for page in [src["url"]] + list(src.get("extra_urls") or []):
+        soup = BeautifulSoup(get(page), "lxml")
+        dept_page = "DepartmentJobs" in page
+        heading = soup.find(string=re.compile(r"Available Jobs At", re.I))
+        dept_name = re.sub(r"(?i).*available jobs at\s*", "", heading).strip() if heading else ""
+        for tr in soup.select("table tbody tr"):
+            cells = [c.get_text(" ", strip=True) for c in tr.find_all("td")]
+            a = tr.find("a", href=True)
+            if not a:
+                continue
+            url = urljoin(page, a["href"])
+            if dept_page and len(cells) >= 4:      # Position | Location | Package | Closing | Action
+                title, inst, pkg, close = cells[:4]
+                dept = re.sub(r"(?i)^department of\s*", "Department of ", dept_name) or "Department of Health"
+            elif len(cells) >= 5:                   # Position | Department | Institution | Package | Closing
+                title, dept, inst, pkg, close = cells[:5]
+            else:
+                continue
+            if url in seen:
+                continue
+            seen.add(url)
+            yield title, dept, inst, pkg, close, url
+
+
 def gauteng_jobcentre(src, log):
-    html = get(src["url"])
-    soup = BeautifulSoup(html, "lxml")
     out = []
-    for tr in soup.select("table tbody tr"):
-        cells = [c.get_text(" ", strip=True) for c in tr.find_all("td")]
-        a = tr.find("a", href=True)
-        if len(cells) < 5 or not a:
-            continue
+    for title, dept, inst, pkg, close, url in _gauteng_rows(src):
         log["items_seen"] += 1
-        title, dept, inst, pkg, close = cells[:5]
         cat, flags, acad, mgmt = classify(title, inst)
         if not cat:
             continue
-        url = urljoin(src["url"], a["href"])
         d = BeautifulSoup(get(url), "lxml")
         for s in d(["script", "style"]):
             s.decompose()
@@ -213,6 +237,10 @@ def gauteng_jobcentre(src, log):
         if cat == "oral_health_manager" and "category_inferred_from_context" in flags:
             cat2, flags2, *_ = classify(title, directorate + " " + inst)
             cat = cat2 or cat
+        if "category_inferred_from_context" in flags and _OH_FACILITY.search(inst):
+            # Generic title (e.g. Head Clinical Unit, Lecturer) at a named oral health facility: the facility
+            # itself establishes the post as oral health. Published, but kept visible for review.
+            flags = [f for f in flags if f != "category_inferred_from_context"] + ["category_from_oral_health_facility"]
         smin, smax, basis = parse_salary(pkg)
         out.append(Vacancy(
             job_title=smart_title(title),
