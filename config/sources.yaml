@@ -171,6 +171,7 @@ sources:
     source_type: provincial_eportal
     employment_class: core_government
     adapter: mpu_ehr
+    full_listing: true   # whole advert grid read each scan; adverts no longer listed are marked withdrawn
     access_method: "Public e-recruitment advert grid (post number, station, post name, closing date); detail via postback"
     frequency: "Ad hoc / weekly"
     priority: 1
