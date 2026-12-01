@@ -3,15 +3,15 @@
   "file": "POHF_OHJobs_2026-W49_00_Overview_1600x900.png",
   "kind": "overview",
   "category": "",
-  "count": 9,
-  "alt": "POHF Oral Health Jobs Bulletin, Week 49, 2026. 9 active public sector oral health vacancy advertisements in South Africa. By profession: Dental specialists 5; Oral hygienists 3; Dentists 1. Details at jobs.pohf.org.za."
+  "count": 15,
+  "alt": "POHF Oral Health Jobs Bulletin, Week 49, 2026. 15 active public sector oral health vacancy advertisements in South Africa. By profession: Dental specialists 5; Dental therapists 1; Oral hygienists 4; Dental assistants 4; Dentists 1. Details at jobs.pohf.org.za."
  },
  {
   "file": "POHF_OHJobs_2026-W49_00_Overview_1080x1080.png",
   "kind": "overview",
   "category": "",
-  "count": 9,
-  "alt": "POHF Oral Health Jobs Bulletin, Week 49, 2026. 9 active public sector oral health vacancy advertisements in South Africa. By profession: Dental specialists 5; Oral hygienists 3; Dentists 1. Details at jobs.pohf.org.za."
+  "count": 15,
+  "alt": "POHF Oral Health Jobs Bulletin, Week 49, 2026. 15 active public sector oral health vacancy advertisements in South Africa. By profession: Dental specialists 5; Dental therapists 1; Oral hygienists 4; Dental assistants 4; Dentists 1. Details at jobs.pohf.org.za."
  },
  {
   "file": "POHF_OHJobs_2026-W49_01_dental_specialist_1of2_1600x900.png",
@@ -28,14 +28,28 @@
   "alt": "Dental specialists vacancies, poster 2 of 2. Periodical Dental Specialist Grade 1-3, Maxillofacial and Oral Surgery, University of Pretoria Oral Health Centre, Gauteng, 1 post, reference refs/057576, closing 11 December 2026."
  },
  {
-  "file": "POHF_OHJobs_2026-W49_03_oral_hygienist_1of1_1600x900.png",
+  "file": "POHF_OHJobs_2026-W49_03_dental_therapist_1of1_1600x900.png",
   "kind": "category",
-  "category": "oral_hygienist",
-  "count": 3,
-  "alt": "Oral hygienists vacancies, poster 1 of 1. Oral Hygienist Grade 1, ORAL HEALTH, Ekurhuleni Health District, Gauteng, 1 post, reference REFS/057509, closing 7 December 2026. ASD: Oral Hygienist Grade 1-2, Community Dentistry, University of Pretoria Oral Health Centre, Gauteng, 2 posts, reference refs/057575, closing 11 December 2026. Oral Hygienist Grade 1 - 3, Community Dentistry, University of Pretoria Oral Health Centre, Gauteng, 1 post, reference refs/057574, closing 11 December 2026."
+  "category": "dental_therapist",
+  "count": 1,
+  "alt": "Dental therapists vacancies, poster 1 of 1. Dental Therapy (12 Months Contract), Nkangala District Office, Mpumalanga, Posts not stated, reference MPDoH/ Intern/Nov/26/32, closing 4 December 2026."
  },
  {
-  "file": "POHF_OHJobs_2026-W49_04_dentist_1of1_1600x900.png",
+  "file": "POHF_OHJobs_2026-W49_04_oral_hygienist_1of1_1600x900.png",
+  "kind": "category",
+  "category": "oral_hygienist",
+  "count": 4,
+  "alt": "Oral hygienists vacancies, poster 1 of 1. Oral Hygiene (12 Months Contract), Nkangala District Office, Mpumalanga, Posts not stated, reference MPDoH/ Intern/Nov/26/29, closing 4 December 2026. Oral Hygienist Grade 1, ORAL HEALTH, Ekurhuleni Health District, Gauteng, 1 post, reference REFS/057509, closing 7 December 2026. ASD: Oral Hygienist Grade 1-2, Community Dentistry, University of Pretoria Oral Health Centre, Gauteng, 2 posts, reference refs/057575, closing 11 December 2026. Oral Hygienist Grade 1 - 3, Community Dentistry, University of Pretoria Oral Health Centre, Gauteng, 1 post, reference refs/057574, closing 11 December 2026."
+ },
+ {
+  "file": "POHF_OHJobs_2026-W49_05_dental_assistant_1of1_1600x900.png",
+  "kind": "category",
+  "category": "dental_assistant",
+  "count": 4,
+  "alt": "Dental assistants vacancies, poster 1 of 1. Dental Assistant Grade 1, Mankweng Hospital, Limpopo, 1 post, reference 81/53 Mankweng Hospital, closing 18 December 2026. Dental Assistant Grade 1, Philadelphia Hospital, Limpopo, 1 post, reference 81/53/Philadelphia Hospital, closing 18 December 2026. Dental Assistant Grade 1, Malamulele Hospital, Limpopo, 1 post, reference 81/53/Malamulele Hospital, closing 18 December 2026. Dental Assistant Grade 1, Elim Hospital, Limpopo, 1 post, reference 81/53/Elim Hospital, closing 18 December 2026."
+ },
+ {
+  "file": "POHF_OHJobs_2026-W49_06_dentist_1of1_1600x900.png",
   "kind": "category",
   "category": "dentist",
   "count": 1,
@@ -45,7 +59,7 @@
   "file": "POHF_OHJobs_2026-W49_90_ClosingSoon_1_1600x900.png",
   "kind": "urgent",
   "category": "",
-  "count": 2,
-  "alt": "Vacancies closing within seven days. Dentist, SMU Oral Health Centre, closing 4 December 2026. Oral Hygienist Grade 1, Ekurhuleni Health District, closing 7 December 2026."
+  "count": 4,
+  "alt": "Vacancies closing within seven days. Dentist, SMU Oral Health Centre, closing 4 December 2026. Dental Therapy (12 Months Contract), Nkangala District Office, closing 4 December 2026. Oral Hygiene (12 Months Contract), Nkangala District Office, closing 4 December 2026. Oral Hygienist Grade 1, Ekurhuleni Health District, closing 7 December 2026."
  }
 ]
