@@ -256,6 +256,22 @@ def location_class(text: str) -> str:
 # --------------------------------------------------------------------------------------------
 
 _RISK = [s.lower() for s in TAXONOMY["risk_signals"]]
+# Official anti-fraud disclaimers ("No payment of any kind is required when applying") are removed before the
+# risk check, so the warning itself does not withhold a genuine advert. Real requests for money still trigger.
+_RISK_DISCLAIMERS = [
+    re.compile(r"\b(?:no|not)\W+(?:\w+\W+){0,4}?(?:payments?|fees?|money)\b[^.]{0,60}?"
+               r"\b(?:required|requested|charged|payable|needed|asked|levied)\b", re.I),
+    re.compile(r"\b(?:payments?|fees?|money)\b[^.]{0,40}?\b(?:is|are|will|shall)\s+(?:not|never)\s+(?:be\s+)?"
+               r"(?:required|requested|charged|payable|levied)\b", re.I),
+    re.compile(r"\bnever\s+(?:be\s+)?(?:asked|required)\s+to\s+(?:pay|make\s+(?:a\s+)?payments?)\b", re.I),
+]
+
+
+def risk_text(text: str) -> str:
+    low = (text or "").lower()
+    for rx in _RISK_DISCLAIMERS:
+        low = rx.sub(" ", low)
+    return low
 
 
 def validate(v: Vacancy) -> list[str]:
@@ -272,7 +288,7 @@ def validate(v: Vacancy) -> list[str]:
         flags.append("aggregator_only_needs_official_match")
     if v.extraction_method == "ai":
         flags.append("ai_extracted_needs_check")
-    low = (v.raw_text or "").lower()
+    low = risk_text(v.raw_text)
     if any(s in low for s in _RISK):
         flags.append("RISK_unusual_or_fraud_signal")
     return sorted(set(flags))
