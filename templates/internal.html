@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Executive dashboard | POHF Oral Health Jobs Observatory (internal)</title>
+<meta name="robots" content="noindex">
+<style>{% include "_brand.css" %}
+.two{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+nav.tabs{display:flex;gap:8px;margin:0 0 20px;flex-wrap:wrap}
+.tilemap{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:460px}
+.tile{min-height:84px;padding:8px;border:1px solid var(--line);font-size:.8rem}
+.tile b{display:block;font-family:Figtree;font-size:1.4rem}
+details summary{cursor:pointer;font-weight:700;color:var(--navy);min-height:44px;display:flex;align-items:center}
+</style></head>
+<body>
+<header class="top"><img src="data:image/svg+xml;base64,{{ logo_white }}" alt="Public Oral Health Forum">
+<div class="t"><span class="eyebrow" style="color:#9FD6E6">Internal &middot; Confidential to POHF</span><h1>Oral Health Jobs Observatory: executive dashboard</h1>
+<p>Generated {{ generated }} &middot; Last scan {{ last_run }} &middot; Next scheduled run {{ next_run }} &middot; Publication mode {{ mode }}</p></div></header>
+<main class="wrap">
+<nav class="tabs" aria-label="Dashboards"><a class="btn" href="internal.html" aria-current="page">Executive</a><a class="btn ghost" href="history.html">Workforce intelligence</a><a class="btn ghost" href="index.html">Public dashboard</a></nav>
+
+{% if alerts %}<div class="notice alert" role="alert" style="margin-bottom:16px"><b>Needs attention:</b><ul style="margin:6px 0 0">{% for a in alerts %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+
+<section class="grid kpis" aria-label="Key figures">
+ <div class="kpi"><div class="stat">{{ k.active }}</div><div class="lbl">Active vacancy advertisements (all, incl. withheld)</div></div>
+ <div class="kpi"><div class="stat">{{ k.publishable }}</div><div class="lbl">Verified and publishable</div></div>
+ <div class="kpi"><div class="stat">{{ k.new_week }}</div><div class="lbl">New this week</div></div>
+ <div class="kpi"><div class="stat">{{ k.posts }}</div><div class="lbl">Advertised posts (stated) &middot; {{ k.posts_unknown }} adverts do not state a number</div></div>
+ <div class="kpi warn"><div class="stat">{{ k.closing7 }}</div><div class="lbl">Closing within 7 days</div></div>
+ <div class="kpi alert"><div class="stat">{{ k.closing48 }}</div><div class="lbl">Closing within 48 hours</div></div>
+ <div class="kpi alert"><div class="stat">{{ k.review }}</div><div class="lbl">Awaiting verification (withheld)</div></div>
+ <div class="kpi"><div class="stat">{{ k.sources_ok }}/{{ k.sources }}</div><div class="lbl">Sources checked successfully in last run</div></div>
+</section>
+
+<section class="grid two" style="margin-top:20px">
+ <div class="card"><h2>Active advertisements by profession</h2>{{ charts.category|safe }}</div>
+ <div class="card"><h2>Active advertisements by province</h2>{{ charts.province|safe }}
+   <h3 style="margin-top:14px">Tile map (not to scale)</h3>{{ tilemap|safe }}</div>
+ <div class="card"><h2>By employer</h2>{{ charts.employer|safe }}</div>
+ <div class="card"><h2>Employment type and location</h2>{{ charts.type|safe }}<h3 style="margin-top:12px">Location classification</h3>{{ charts.location|safe }}
+   <p class="small muted">Location is labelled only where the advert states it (e.g. a rural allowance). An official facility rurality lookup is still to be added.</p></div>
+</section>
+
+<section class="card" style="margin-top:20px"><h2>Awaiting verification (not published)</h2>
+<table><thead><tr><th>ID</th><th>Title</th><th>Employer / facility</th><th>Province</th><th>Closes</th><th>Why it is withheld</th><th>Source</th></tr></thead><tbody>
+{% for v in review %}<tr><td>{{ v.vacancy_id }}</td><td>{{ v.job_title }}</td><td>{{ v.employer }}<br><span class="muted">{{ v.facility }}</span></td><td>{{ v.province }}</td><td>{{ v.closing_date or "not stated" }}</td><td>{{ v.flags_text }}</td><td><a href="{{ v.source_url }}">open</a></td></tr>{% else %}<tr><td colspan="7">Nothing awaiting verification.</td></tr>{% endfor %}
+</tbody></table></section>
+
+<section class="card" style="margin-top:20px"><h2>Recruitment source monitoring</h2>
+<table><thead><tr><th>Source</th><th>Province</th><th>Register status</th><th>Last attempt</th><th>Result</th><th>Items scanned</th><th>Oral health found</th><th>Note</th></tr></thead><tbody>
+{% for s in sources %}<tr><td>{{ s.institution }}</td><td>{{ s.province }}</td><td><span class="badge {{ 'ok' if s.status=='verified' else 'soon' }}">{{ s.status }}</span></td><td>{{ s.last_attempt or "never" }}</td><td>{{ s.result or "-" }}</td><td>{{ s.items_seen if s.items_seen is not none else "-" }}</td><td>{{ s.found if s.found is not none else "-" }}</td><td class="small">{{ s.error or s.notes }}</td></tr>{% endfor %}
+</tbody></table></section>
+
+<section class="card" style="margin-top:20px"><h2>Social media publication status</h2>
+<table><thead><tr><th>Week</th><th>Status</th><th>Mode</th><th>Approved by</th><th>Posts</th><th>Links</th></tr></thead><tbody>
+{% for p in publications %}<tr><td>{{ p.iso_week }}</td><td>{{ p.status }}</td><td>{{ p.mode }}</td><td>{{ p.approved_by or "-" }}</td><td>{{ p.n_posts }}</td><td class="small">{{ p.x_urls or "-" }}</td></tr>{% else %}<tr><td colspan="6">No publications yet.</td></tr>{% endfor %}
+</tbody></table></section>
+
+<section class="card" style="margin-top:20px"><details><summary>All active advertisements ({{ all|length }})</summary>
+<table><thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Facility</th><th>Province</th><th>Posts</th><th>Salary</th><th>Closes</th><th>Status</th></tr></thead><tbody>
+{% for v in all %}<tr><td>{{ v.vacancy_id }}</td><td><a href="{{ v.source_url }}">{{ v.job_title }}</a></td><td>{{ v.category_label }}</td><td>{{ v.facility }}</td><td>{{ v.province }}</td><td>{{ v.number_of_posts or "n/s" }}</td><td class="small">{{ v.salary_text }}</td><td>{{ v.closing_date }}</td><td>{{ v.publication_status }}</td></tr>{% endfor %}
+</tbody></table></details></section>
+</main>
+<footer class="foot">Internal use. Contains operational data only (no applicant information is collected). Source register and SOPs: digital office folder 01 and 02.</footer>
+</body></html>

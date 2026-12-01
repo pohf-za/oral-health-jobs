@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en-ZA"><head><meta charset="utf-8">
+<style>{% include "_brand.css" %}
+html,body{width:{{ w }}px;height:{{ h }}px;overflow:hidden;background:#fff}
+.p{width:{{ w }}px;height:{{ h }}px;display:flex;flex-direction:column}
+.hd{background:var(--navy);color:#fff;padding:{{ 28 if sq else 30 }}px 44px;display:flex;align-items:center;gap:24px}
+.hd img{height:{{ 58 if sq else 64 }}px}
+.hd .e{flex:1}.hd .eyebrow{color:#9FD6E6;font-size:16px}
+.hd h1{color:#fff;font-size:{{ 38 if sq else 44 }}px;font-weight:800;margin-top:4px}
+.wk{font-family:Figtree;font-weight:700;color:#fff;text-align:right;font-size:20px}
+.body{flex:1;padding:{{ 24 if sq else 26 }}px 44px;display:flex;flex-direction:column;gap:{{ 12 if sq else 14 }}px;background:var(--bg)}
+.row{background:#fff;border:1px solid var(--line);border-left:8px solid var(--blue);display:grid;grid-template-columns:1fr {{ 210 if sq else 250 }}px;min-height:0;flex:1;max-height:{{ 200 if sq else 170 }}px}
+.row .i{padding:{{ 10 if sq else 12 }}px 20px;display:flex;flex-direction:column;justify-content:center}
+.row h2{font-size:{{ 25 if sq else 28 }}px;margin:0 0 2px;line-height:1.15}
+.row .f{font-size:{{ 17 if sq else 19 }}px;color:var(--ink);line-height:1.35}
+.row .m{font-size:{{ 15 if sq else 17 }}px;color:var(--muted);line-height:1.35}
+.cd{background:var(--navy);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:8px}
+.cd .l{font-size:14px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:#9FD6E6}
+.cd .d{font-family:Figtree;font-weight:800;font-size:{{ 30 if sq else 36 }}px;line-height:1.1}
+.cd .u{margin-top:4px;background:#fff;color:var(--alert);font-weight:700;font-size:14px;padding:2px 8px}
+.ft{background:#fff;border-top:6px solid var(--blue);padding:14px 44px;display:flex;align-items:center;gap:22px}
+.ft .t{flex:1;font-size:{{ 15 if sq else 16 }}px;line-height:1.4;color:var(--ink)}
+.ft .t b{color:var(--navy)} .ft svg{width:{{ 96 if sq else 104 }}px;height:{{ 96 if sq else 104 }}px}
+.pg{font-family:Figtree;font-weight:700;color:var(--navy);font-size:18px}
+/* overview */
+.ov{display:grid;grid-template-columns:{{ '1fr' if sq else '1fr 1fr' }};gap:18px;flex:1}
+.big{background:var(--navy);color:#fff;padding:24px 28px;display:flex;flex-direction:column;justify-content:center}
+.big .s{font-family:Figtree;font-weight:800;font-size:{{ 84 if sq else 104 }}px;line-height:1}
+.big p{font-size:22px;margin:6px 0 0;color:#D8E6EC}
+.lst{background:#fff;border:1px solid var(--line);border-top:6px solid var(--blue);padding:16px 22px}
+.lst h3{font-size:20px;margin-bottom:6px}
+.lst div{display:flex;justify-content:space-between;font-size:19px;padding:5px 0;border-bottom:1px solid var(--line)}
+.lst div b{font-family:Figtree;color:var(--navy)}
+</style></head><body><div class="p">
+<div class="hd"><img src="data:image/svg+xml;base64,{{ logo_white }}" alt="">
+ <div class="e"><div class="eyebrow">POHF Oral Health Jobs Bulletin</div><h1>{{ title }}</h1></div>
+ <div class="wk">{{ week_label }}<br><span style="font-weight:600;font-size:16px;color:#D8E6EC">{{ subtitle }}</span></div></div>
+<div class="body">
+{% if overview %}
+ <div class="ov">
+  <div class="big"><div class="s">{{ ov.adverts }}</div><p>active public sector oral health vacancy advertisements{% if ov.posts %} &middot; at least {{ ov.posts }} posts{% endif %}</p>
+   <p style="margin-top:18px"><b style="color:#fff">{{ ov.new }}</b> new this week &middot; <b style="color:#fff">{{ ov.closing7 }}</b> closing within 7 days</p></div>
+  <div class="grid" style="gap:14px">
+   <div class="lst"><h3>By profession</h3>{% for r in ov.by_cat[:5] %}<div><span>{{ r[0] }}</span><b>{{ r[1] }}</b></div>{% endfor %}</div>
+   {% if not sq %}<div class="lst"><h3>By province</h3>{% for r in ov.by_prov[:4] %}<div><span>{{ r[0] }}</span><b>{{ r[1] }}</b></div>{% endfor %}</div>{% endif %}
+  </div></div>
+{% else %}
+ {% for v in items %}<div class="row"><div class="i">
+   <h2>{{ v.job_title }}</h2>
+   <div class="f"><b>{{ v.facility or v.employer }}</b>{% if v.directorate %} &middot; {{ v.directorate[:60] }}{% endif %} &middot; {{ v.province }}</div>
+   <div class="m">{{ v.posts_text }}{% if v.salary_short %} &middot; {{ v.salary_short }}{% endif %} &middot; Ref: {{ v.ref }}</div></div>
+   <div class="cd"><div class="l">Closing date</div><div class="d">{{ v.closing_short }}</div>{% if v.urgent %}<div class="u">Closes in {{ v.days_left }} day{{ 's' if v.days_left != 1 }}</div>{% endif %}</div></div>{% endfor %}
+{% endif %}
+</div>
+<div class="ft"><div class="t"><b>Apply only through the official advert.</b> Details, requirements and application portals: <b>{{ dashboard_short }}</b>. POHF is not the recruiting organisation; verify all details against the original advertisement.</div>
+ {{ qr|safe }}<div class="pg">{{ page }}</div></div>
+</div></body></html>

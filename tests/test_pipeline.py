@@ -1,0 +1,109 @@
+"""Offline tests. Run: python -m pytest tests  (or: python tests/test_pipeline.py)"""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from observatory import core  # noqa: E402
+
+SAMPLE = """
+PROVINCIAL ADMINISTRATION: WESTERN CAPE DEPARTMENT OF HEALTH AND WELLNESS
+APPLICATIONS : Only applications submitted online will be accepted. Please visit www.westerncapegov.erecruit.co
+CLOSING DATE : 11 December 2026, 17:00PM
+NOTE : It will be expected of candidates to be available for selection interviews.
+OTHER POSTS
+POST 43/301 : DENTAL THERAPIST GRADE 1 TO 3 (X2 POSTS) Garden Route District
+SALARY : Grade 1: R413 121 per annum Grade 3: R564 822 per annum (plus a non-pensionable rural allowance of 22%)
+CENTRE : George Sub-district
+REQUIREMENTS : Appropriate qualification that allows registration with the HPCSA as a Dental Therapist.
+DUTIES : Render oral health services.
+ENQUIRIES : Ms A Person Tel No: (044) 000 0000
+POST 43/302 : PROFESSIONAL NURSE GRADE 1 (GENERAL)
+SALARY : R307 473 per annum
+CENTRE : George Hospital
+POST 43/303 : DENTAL ASSISTANT GRADE 1 REF NO: WC123/2026
+SALARY : R225 777 per annum
+CENTRE : Knysna Clinic
+REQUIREMENTS : Registration with the HPCSA as Dental Assistant. Applicants must pay an application fee.
+"""
+
+
+def setup_db():
+    d = tempfile.mkdtemp()
+    core.SETTINGS["paths"]["database"] = os.path.join(d, "t.sqlite")
+    return core.connect()
+
+
+def test_parser_and_classification():
+    from observatory.adapters import parse_post_blocks
+    v = parse_post_blocks(SAMPLE, employer="WC Health", province="Western Cape", source_id="dpsa_psvc",
+                          source_url="https://example/cc.pdf", circular="DPSA 43/2026")
+    assert [x.professional_category for x in v] == ["dental_therapist", "dental_assistant"], v
+    t = v[0]
+    assert t.number_of_posts == 2 and t.posts_confirmed
+    assert t.closing_date == "2026-12-11" and t.closing_time == "17:00"
+    assert t.salary_min == 413121 and t.salary_max == 564822
+    assert t.location_classification == "rural"
+    assert "Garden Route" in t.directorate
+    assert v[1].reference_number == "WC123/2026" and v[1].number_of_posts is None   # never assume 1
+    assert "RISK_unusual_or_fraud_signal" in core.validate(v[1])
+
+
+def test_negatives():
+    for t in ["Professional Nurse", "Medical Officer", "Doctoral researcher", "Electoral officer",
+              "Lecturer (Professional Officer Academic and Student Examination)"]:
+        assert core.classify(t, "Gauteng College of Nursing")[0] is None, t
+
+
+def test_dedupe_official_overrides_aggregator_and_conflicts():
+    db = setup_db()
+    base = dict(job_title="Dentist Grade 1", employer="KZN Health", province="KwaZulu-Natal",
+                reference_number="REF 1/2026", closing_date="2099-01-10", professional_category="dentist")
+    agg = core.Vacancy(source_id="govpage", source_url="https://govpage/x", employment_class="secondary_aggregator", **base)
+    vid, st = core.upsert(db, agg)
+    assert st == "new"
+    assert db.execute("select publication_status from vacancies").fetchone()[0] == "withheld"
+    off = core.Vacancy(source_id="kzn_health", source_url="https://kznhealth/x.pdf", **base)
+    vid2, st2 = core.upsert(db, off)
+    row = db.execute("select * from vacancies").fetchone()
+    assert vid2 == vid and row["publication_status"] == "pending" and "govpage" in row["also_seen_at"]
+    later = core.Vacancy(source_id="govpage", source_url="https://govpage/y", employment_class="secondary_aggregator",
+                         **{**base, "closing_date": "2099-01-17"})
+    core.upsert(db, later)
+    row = db.execute("select * from vacancies").fetchone()
+    assert "conflicting_closing_date" in row["review_flags"] and row["publication_status"] == "withheld"
+
+
+def test_expiry_keeps_history():
+    db = setup_db()
+    v = core.Vacancy(job_title="Oral Hygienist", employer="X", province="Gauteng", source_id="s", source_url="u",
+                     reference_number="A1", closing_date="2000-01-01", professional_category="oral_hygienist")
+    core.upsert(db, v)
+    db.execute("update vacancies set vacancy_status='active'")
+    assert core.expire_closed(db) == 1
+    assert db.execute("select vacancy_status from vacancies").fetchone()[0] == "closed"
+    assert db.execute("select count(*) from audit_log where action='expired'").fetchone()[0] == 1
+
+
+
+def test_gauteng_adapter_on_saved_page():
+    """Uses real page structure captured from jobs.gauteng.gov.za on 2026-11-30."""
+    from observatory import adapters
+    fx = Path(__file__).parent / "fixtures"
+    adapters.get = lambda url, binary=False: (fx / ("gp_job_detail.html" if "ViewJob" in url else "gp_jobs.html")).read_text()
+    src = {"id": "gp_jobcentre", "url": "https://jobs.gauteng.gov.za/Public/Jobs.aspx", "employment_class": "core_government"}
+    log = {"items_seen": 0}
+    out = adapters.gauteng_jobcentre(src, log)
+    assert log["items_seen"] == 2 and len(out) == 1
+    v = out[0]
+    assert v.reference_number == "REFS/057509" and v.number_of_posts == 1 and v.directorate == "ORAL HEALTH"
+    assert v.closing_date == "2026-12-07" and v.salary_min == 413121 and v.professional_category == "oral_hygienist"
+    assert v.source_url == "https://jobs.gauteng.gov.za/Public/ViewJob.aspx?u=9GxFZ3cHtSV6lKtM6BZh0g=="
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("PASS", name)

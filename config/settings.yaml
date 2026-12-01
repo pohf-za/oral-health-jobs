@@ -1,0 +1,59 @@
+# POHF Oral Health Jobs Observatory - operational settings
+# Secrets (X API keys, SMTP password, AI keys) are NEVER stored here.
+# They are read from environment variables / GitHub Actions secrets. See docs/05_Secrets_and_Access.md
+
+observatory:
+  initiative: "Employment and Service Delivery Capacitation Support"
+  administrator: "Bulela Vava"
+  name: "POHF Oral Health Jobs Observatory"
+  campaign: "POHF Oral Health Jobs Bulletin"
+  tagline: "Connecting oral health professionals to opportunities."
+  timezone: "Africa/Johannesburg"
+  public_dashboard_url: "https://jobs.pohf.org.za"   # GitHub Pages + DNS CNAME (see docs/05)
+  report_error_url: "https://forms.cloud.microsoft/r/9NbwDjMs68"   # Microsoft Forms, owner: Observatory administrator
+  contact_email: "jobs@pohf.org.za"   # M365 shared mailbox (created 1 Dec 2026)
+  user_agent: "POHF-OralHealthJobsObservatory/1.0 (+public-interest vacancy monitoring; contact: jobs@pohf.org.za)"
+
+paths:
+  database: "data/observatory.sqlite"
+  archive_dir: "output/03_Original_Vacancy_Circulars"
+  excel_dir: "output/04_Master_Vacancy_Database"
+  site_dir: "output/05_Dashboard_and_Analytics/site"
+  bulletin_dir: "output/06_Weekly_Vacancy_Bulletins"
+  social_dir: "output/07_Social_Media_Assets"
+  publication_dir: "output/08_Publication_Register"
+  report_dir: "output/10_Weekly_Executive_Reports"
+  qa_dir: "output/11_Quality_Assurance_and_Exceptions"
+  backup_dir: "output/12_Backups_and_Business_Continuity"
+
+fetch:
+  timeout_seconds: 45
+  retries: 3
+  delay_between_requests_seconds: 2      # politeness delay per host
+  respect_robots_txt: true
+
+publication:
+  # Mode A = supervised (ED approval file required before X publishing)
+  # Mode B = automated (only after written ED authorisation; see SOP 03)
+  mode: "A"
+  x_enabled: false               # ED decision 1 Dec 2026: no automatic posting. Posts are made manually from the weekly pack
+  max_posts_per_run: 8
+  link_in_every_post: false      # X bills posts containing a URL at a much higher rate; link only in the lead post           # weekly announcement + category posts (thread)
+  closing_soon_days: 7
+  urgent_hours: 48
+
+ai_extraction:
+  # Optional. The pipeline runs fully without AI. When enabled, AI is only used to help
+  # parse badly formatted documents; every AI-extracted record is flagged for manual review.
+  enabled: false
+  provider: "none"          # none | anthropic | openai | azure_openai  (swap without code changes)
+  model: ""
+  api_key_env: "OBS_AI_API_KEY"
+
+email_report:
+  enabled: false
+  smtp_host_env: "OBS_SMTP_HOST"        # e.g. smtp.office365.com
+  smtp_port_env: "OBS_SMTP_PORT"        # 587
+  smtp_user_env: "OBS_SMTP_USER"
+  smtp_password_env: "OBS_SMTP_PASSWORD"
+  to: ["jobs@pohf.org.za"]   # shared mailbox; the administrator is a member

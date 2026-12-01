@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en-ZA"><head><meta charset="utf-8"><title>POHF Oral Health Jobs Bulletin {{ week_label }}</title>
+<style>{% include "_brand.css" %}
+@page{size:A4;margin:14mm 14mm 16mm}
+html{font-size:10.5pt;background:#fff} body{background:#fff}
+.cover{background:var(--navy);color:#fff;padding:22px 26px;display:flex;gap:20px;align-items:center}
+.cover img{height:56px}.cover h1{color:#fff;font-size:24pt}.cover p{margin:2px 0 0;color:#D8E6EC}
+h2{font-size:15pt;margin:18px 0 8px;padding-top:6px;border-top:4px solid var(--blue)}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.kp div{border:1px solid var(--line);border-left:5px solid var(--blue);padding:8px 10px}
+.kp b{display:block;font-family:Figtree;font-size:20pt;color:var(--navy)}
+table{font-size:9pt;page-break-inside:auto} tr{page-break-inside:avoid} th{position:static}
+.v{border:1px solid var(--line);border-left:5px solid var(--blue);padding:8px 12px;margin:0 0 8px;page-break-inside:avoid;display:grid;grid-template-columns:1fr 120px;gap:4px 14px}
+.v h3{font-size:12pt}.v .c{text-align:right}.v .c b{font-family:Figtree;font-size:13pt;color:var(--navy);display:block}
+.v p{margin:2px 0;font-size:9.5pt}.v .a{grid-column:1/-1;font-size:9pt}
+</style></head><body>
+<div class="cover"><img src="data:image/svg+xml;base64,{{ logo_white }}" alt="Public Oral Health Forum">
+<div><span class="eyebrow" style="color:#9FD6E6">POHF Oral Health Jobs Bulletin &middot; {{ week_label }}</span>
+<h1>Public sector oral health vacancies</h1><p>Published {{ published }}. {{ tagline }}</p></div></div>
+
+<p class="notice" style="margin-top:12px"><b>Important.</b> POHF is not the recruiting organisation. This bulletin lists publicly advertised vacancies verified against official sources on {{ published }}. Always confirm the closing date, requirements and application method in the official advertisement. Never pay to apply for a public service post. Report errors or missing adverts: {{ report_url }} or {{ contact }}.</p>
+
+<h2>National summary</h2>
+<div class="kp"><div><b>{{ k.adverts }}</b>active advertisements</div><div><b>{{ k.posts }}</b>posts where stated</div><div><b>{{ k.new }}</b>new this week</div><div><b>{{ k.closing7 }}</b>close within 7 days</div></div>
+{{ coverage_note|safe }}
+<table><thead><tr><th>Province</th><th>Advertisements</th><th>Posts (stated)</th></tr></thead><tbody>
+{% for p in by_prov %}<tr><td>{{ p[0] }}</td><td>{{ p[1] }}</td><td>{{ p[2] }}</td></tr>{% endfor %}</tbody></table>
+
+{% for sec in sections %}
+<h2>{{ sec.label }} ({{ sec.rows|length }})</h2>
+{% for v in sec.rows %}<div class="v"><div><h3>{{ v.job_title }}</h3>
+<p><b>{{ v.facility or v.employer }}</b> &middot; {{ v.employer }} &middot; {{ v.province }}</p>
+<p>{{ v.posts_text }} &middot; {{ v.salary_text or "Salary: see advert" }} &middot; {{ v.employment_type }}</p>
+<p>Reference: <b>{{ v.ref }}</b>{% if v.enquiries %} &middot; Enquiries: {{ v.enquiries }}{% endif %}</p></div>
+<div class="c">Closing date<b>{{ v.closing_nice }}</b>{{ v.closing_time }}</div>
+<div class="a">Official advert: <a href="{{ v.source_url }}">{{ v.source_url }}</a>{% if v.application_link %} &middot; Apply: <a href="{{ v.application_link }}">{{ v.application_link }}</a>{% endif %}</div></div>{% endfor %}
+{% endfor %}
+
+<h2>About this bulletin</h2>
+<p>The POHF Oral Health Jobs Observatory monitors official public sector recruitment sources across all nine provinces and national departments as part of the Public Oral Health Forum's Employment and Service Delivery Capacitation Support initiative. It improves access to public sector employment information and builds evidence on public sector oral health recruitment. POHF does not collect CVs or applications. Live listings: {{ dashboard }}.</p>
+</body></html>

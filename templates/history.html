@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workforce intelligence | POHF Oral Health Jobs Observatory (internal)</title><meta name="robots" content="noindex">
+<style>{% include "_brand.css" %}.two{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))} nav.tabs{display:flex;gap:8px;margin:0 0 20px;flex-wrap:wrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums} td.z{color:#9AABB5}</style></head>
+<body>
+<header class="top"><img src="data:image/svg+xml;base64,{{ logo_white }}" alt="Public Oral Health Forum">
+<div class="t"><span class="eyebrow" style="color:#9FD6E6">Employment and Service Delivery Capacitation Support</span><h1>Public sector oral health recruitment: workforce intelligence</h1>
+<p>All advertisements recorded since {{ since }} ({{ total }} advertisements, active and closed) &middot; Generated {{ generated }}</p></div></header>
+<main class="wrap">
+<nav class="tabs"><a class="btn ghost" href="internal.html">Executive</a><a class="btn" href="history.html" aria-current="page">Workforce intelligence</a><a class="btn ghost" href="index.html">Public dashboard</a></nav>
+
+<div class="notice" role="note"><b>What this data can and cannot show.</b> These figures count publicly <i>advertised</i> posts found by the Observatory. They are not the number of funded vacancies, appointments made, or the size of workforce shortages. Departments advertise in different places and some posts are filled without public advertisement. Coverage improves as sources are added, so early trends partly reflect monitoring coverage. Use this as one input alongside HPCSA/SADTC registration data, PERSAL establishment data and provincial HR plans.</div>
+
+<section class="grid two" style="margin-top:20px">
+ <div class="card"><h2>Advertisements by month of closing date</h2>{{ charts.monthly|safe }}</div>
+ <div class="card"><h2>Advertisements by profession (all time)</h2>{{ charts.category|safe }}</div>
+ <div class="card"><h2>Advertisements by province (all time)</h2>{{ charts.province|safe }}</div>
+ <div class="card"><h2>Teaching-setting and management posts</h2>{{ charts.flags|safe }}</div>
+</section>
+
+<section class="card" style="margin-top:20px"><h2>Province by profession (advertisements, all time)</h2>
+<div style="overflow-x:auto"><table><thead><tr><th>Province</th>{% for c in matrix.cols %}<th>{{ c }}</th>{% endfor %}<th>Total</th></tr></thead><tbody>
+{% for r in matrix.rows %}<tr><td>{{ r.name }}</td>{% for v in r.vals %}<td class="n {{ 'z' if not v }}">{{ v }}</td>{% endfor %}<td class="n"><b>{{ r.total }}</b></td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small muted">Provinces with zero advertisements may reflect no recruitment, recruitment through channels not yet monitored, or a source that could not be accessed. Check the source register before drawing conclusions.</p></section>
+
+<section class="grid two" style="margin-top:20px">
+ <div class="card"><h2>Advertised annual salary ranges by profession</h2>
+ <table><thead><tr><th>Profession</th><th>Adverts with annual salary</th><th>Lowest minimum</th><th>Highest maximum</th></tr></thead><tbody>
+ {% for s in salary %}<tr><td>{{ s.label }}</td><td class="n">{{ s.n }}</td><td class="n">{{ s.lo }}</td><td class="n">{{ s.hi }}</td></tr>{% endfor %}</tbody></table>
+ <p class="small muted">Sessional (hourly) posts are excluded. Package values are as advertised (all-inclusive or basic plus benefits differ).</p></div>
+ <div class="card"><h2>Repeated advertisements</h2>
+ <table><thead><tr><th>Title</th><th>Facility</th><th>Times advertised</th><th>Closing dates</th></tr></thead><tbody>
+ {% for r in repeats %}<tr><td>{{ r.job_title }}</td><td>{{ r.facility }}</td><td class="n">{{ r.n }}</td><td class="small">{{ r.dates }}</td></tr>{% else %}<tr><td colspan="4">No repeated advertisements recorded yet. Repeats become visible after several weeks of monitoring.</td></tr>{% endfor %}</tbody></table>
+ <h3 style="margin-top:16px">Advertising window</h3><p>{{ window }}</p></div>
+</section>
+</main>
+<footer class="foot">Prepared under the POHF Employment and Service Delivery Capacitation Support initiative. Next phase: a national oral health workforce observatory mapping public and private sector workers and comparing employment with HPCSA and SADTC registration numbers.</footer>
+</body></html>

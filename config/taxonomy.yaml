@@ -1,0 +1,62 @@
+# Professional category taxonomy and matching rules.
+# Matching uses the POST TITLE first; directorate / facility / institution are used as context only.
+# Requirements text is never used for inclusion (it often mentions "oral and written communication").
+# Order matters: the first category whose pattern matches the title wins.
+
+categories:
+  - id: dental_registrar
+    label: "Dental registrars"
+    title_patterns: ['registrar.*(dent|maxillo|orthodont|prosthodont|periodont|oral)', '(dent|maxillo|orthodont|prosthodont|periodont|oral).*registrar']
+  - id: dental_specialist
+    label: "Dental specialists"
+    title_patterns: ['dental specialist', 'specialist.*(dent|maxillo|orthodont|prosthodont|periodont|oral)', 'maxillo-?\s?facial', 'orthodontist', 'prosthodontist', 'periodontist', 'oral (and|&) maxillofacial', 'oral (medicine|patholog|surg|radiolog)', 'paediatric dent', 'pediatric dent', 'community dentistry specialist', 'endodontist']
+  - id: community_service_dentist
+    label: "Community service dentists"
+    title_patterns: ['community service.*dent', 'dent.*community service']
+  - id: oral_health_manager
+    label: "Oral health managers"
+    title_patterns: ['(manager|director|coordinator|co-ordinator|head|chief).*(oral health|dental|dentistry)', '(oral health|dental).*(manager|director|coordinator|co-ordinator)', 'clinical manager.*dent', 'principal dentist', 'chief dentist', 'chief dental', 'chief oral hygienist']
+  - id: dental_therapist
+    label: "Dental therapists"
+    title_patterns: ['dental therap']
+  - id: oral_hygienist
+    label: "Oral hygienists"
+    title_patterns: ['oral hygien', 'dental hygien']
+  - id: dental_assistant
+    label: "Dental assistants"
+    title_patterns: ['dental assistant', 'dental surgery assistant', 'dental chairside']
+  - id: dental_technologist
+    label: "Dental technologists"
+    title_patterns: ['dental technolog']
+  - id: dental_technician
+    label: "Dental technicians"
+    title_patterns: ['dental techn', 'dental laborator', 'dental lab']
+  - id: oral_health_researcher
+    label: "Oral health researchers"
+    title_patterns: ['research.*(oral|dent)', '(oral|dent).*research']
+  - id: dentist
+    label: "Dentists"
+    title_patterns: ['\bdentist', 'dental officer', 'dental practitioner', 'dental surgeon', 'senior dentist']
+
+# Generic titles that are included only when the directorate/facility/institution is oral-health specific.
+# These are always flagged for manual review.
+context_titles:
+  patterns: ['head clinical unit', 'clinical manager', 'lecturer', 'professor', 'researcher', 'deputy director', 'assistant director', 'operational manager', 'clinical executive', 'head of department', 'medical officer', 'administrative officer', 'health promot']
+  context_patterns: ['oral health', 'dental', 'dentistry', 'maxillofacial', 'maxillo-facial', 'odontolog', 'orthodont', 'prosthodont', 'periodont']
+  default_category: oral_health_manager
+  academic_category: academic_oral_health
+
+extra_categories:
+  - id: academic_oral_health
+    label: "Academic oral health professionals"
+
+# Flags (not exclusive): applied in addition to the category
+flags:
+  academic: ['lecturer', 'professor', 'academic', 'teaching', 'university', 'oral health centre', 'dental school', 'faculty']
+  management: ['manager', 'director', 'head', 'chief', 'principal', 'coordinator', 'co-ordinator', 'supervisor', 'asd', 'assistant director']
+
+# Titles that must never be classified as oral health even if a pattern matches
+exclusions: ['accidental', 'incidental', 'oriental', 'doctoral', 'moral', 'electoral', 'oral and written', 'aural', 'dental aide training only']
+
+# Signals that trigger fraud/unusual-instruction escalation (never auto-published)
+risk_signals: ['payment', 'pay a fee', 'application fee', 'processing fee', 'deposit', 'whatsapp only', '@gmail.com', '@yahoo.', '@outlook.com', 'send money', 'ewallet', 'e-wallet', 'cash send']

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Public sector oral health jobs | POHF Oral Health Jobs Observatory</title>
+<meta name="description" content="Active public sector vacancies for dentists, dental therapists, oral hygienists, dental assistants, technicians and other oral health professionals in South Africa, compiled by the Public Oral Health Forum.">
+<style>{% include "_brand.css" %}
+.layout{display:grid;grid-template-columns:290px 1fr;gap:24px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.filters{background:#fff;border:1px solid var(--line);border-top:6px solid var(--navy);padding:16px;align-self:start;position:sticky;top:12px}
+.filters label{display:block;font-weight:700;font-size:.85rem;margin:12px 0 4px;color:var(--navy)}
+.filters input,.filters select{width:100%;min-height:44px;border:1px solid #9AABB5;border-radius:4px;padding:0 10px;font:inherit;font-size:.95rem;background:#fff}
+.job{background:#fff;border:1px solid var(--line);border-top:6px solid var(--blue);padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:10px 18px}
+.job h3{font-size:1.15rem} .job .meta{font-size:.9rem;color:var(--muted)} .job .meta b{color:var(--ink)}
+.close{text-align:right;min-width:150px} .close .d{font-family:Figtree;font-weight:800;font-size:1.25rem;color:var(--navy)}
+.actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.count{font-weight:700;color:var(--navy)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+@media(max-width:600px){.job{grid-template-columns:1fr}.close{text-align:left}}
+</style>
+</head>
+<body>
+<header class="top" role="banner">
+  <img src="data:image/svg+xml;base64,{{ logo_white }}" alt="Public Oral Health Forum">
+  <div class="t"><span class="eyebrow" style="color:#9FD6E6">{{ campaign }}</span>
+    <h1>Public sector oral health jobs in South Africa</h1>
+    <p>{{ tagline }} Updated {{ updated }}.</p></div>
+  <a class="btn ghost" href="{{ bulletin_link }}">Download this week's bulletin (PDF)</a>
+</header>
+<main class="wrap" id="main">
+  <p class="notice" role="note"><b>POHF is not the recruiting organisation.</b> We list publicly advertised vacancies to make them easier to find. Always check every detail, especially the closing date and how to apply, against the official advertisement before you apply. Never pay anyone to apply for a public service post.</p>
+
+  <section class="grid kpis" aria-label="Summary" style="margin:20px 0">
+    <div class="kpi"><div class="stat">{{ k.adverts }}</div><div class="lbl">Active advertisements</div></div>
+    <div class="kpi"><div class="stat">{{ k.posts }}</div><div class="lbl">Advertised posts where stated</div></div>
+    <div class="kpi"><div class="stat">{{ k.provinces }}</div><div class="lbl">Provinces with active vacancies</div></div>
+    <div class="kpi warn"><div class="stat">{{ k.closing7 }}</div><div class="lbl">Closing within 7 days</div></div>
+  </section>
+
+  <div class="layout">
+    <aside class="filters" aria-label="Filter vacancies">
+      <h2 style="font-size:1.1rem">Find a vacancy</h2>
+      <label for="q">Keyword</label><input id="q" type="search" placeholder="e.g. hygienist, Pretoria, REFS/057">
+      <label for="cat">Profession</label><select id="cat"><option value="">All professions</option>{% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}</select>
+      <label for="prov">Province</label><select id="prov"><option value="">All provinces</option>{% for p in provinces %}<option>{{ p }}</option>{% endfor %}</select>
+      <label for="emp">Employer</label><select id="emp"><option value="">All employers</option>{% for e in employers %}<option>{{ e }}</option>{% endfor %}</select>
+      <label for="type">Employment type</label><select id="type"><option value="">All types</option>{% for t in types %}<option>{{ t }}</option>{% endfor %}</select>
+      <label for="sal">Minimum annual salary</label><select id="sal"><option value="0">Any salary</option><option value="300000">R300 000+</option><option value="500000">R500 000+</option><option value="1000000">R1 000 000+</option></select>
+      <label for="close">Closing</label><select id="close"><option value="">Any closing date</option><option value="2">Within 48 hours</option><option value="7">Within 7 days</option><option value="14">Within 14 days</option></select>
+      <label for="sort">Sort by</label><select id="sort"><option value="close">Closing soonest</option><option value="new">Newest first</option><option value="sal">Highest salary</option></select>
+      <p style="margin-top:16px"><button class="btn ghost" id="reset" type="button">Clear filters</button></p>
+      <p class="small muted">Spotted an error or a vacancy we missed? <a href="{{ report_url }}">Report it to POHF</a>.</p>
+    </aside>
+    <section aria-label="Vacancies">
+      <div class="toolbar"><p class="count" id="count" aria-live="polite"></p></div>
+      <div class="grid" id="list"></div>
+    </section>
+  </div>
+</main>
+<footer class="foot">
+  <p><b>About this service.</b> The POHF Oral Health Jobs Observatory is part of the Public Oral Health Forum's Employment and Service Delivery Capacitation Support initiative, linked to our Human Resources for Oral Health work. Vacancies are compiled from official government recruitment portals and vacancy circulars. Listings are information only and do not constitute an offer of employment. POHF does not collect CVs or applications.</p>
+  <p>Data last verified {{ updated }} &middot; <a href="{{ report_url }}">Report incorrect information</a> &middot; Contact: {{ contact }}</p>
+</footer>
+<script>
+const DATA = {{ data_json|safe }};
+const TODAY = new Date("{{ today }}T00:00:00");
+const $ = id => document.getElementById(id);
+const fmtR = v => v ? "R" + Math.round(v).toLocaleString("en-ZA").replace(/,/g, " ") : "";
+const daysLeft = d => Math.round((new Date(d + "T00:00:00") - TODAY) / 864e5);
+function badge(d){ const n = daysLeft(d);
+  if (n <= 2) return `<span class="badge urgent" aria-label="Urgent">Urgent: closes ${n<=0?"today":"in "+n+" day"+(n>1?"s":"")}</span>`;
+  if (n <= 7) return `<span class="badge soon">Closing soon: ${n} days left</span>`;
+  return `<span class="badge">${n} days left</span>`; }
+function card(v){
+  const sal = v.salary_basis === "hourly" ? `${fmtR(v.salary_min)} &ndash; ${fmtR(v.salary_max)} per hour` :
+              v.salary_min ? (v.salary_min === v.salary_max ? `${fmtR(v.salary_min)} per year` : `${fmtR(v.salary_min)} &ndash; ${fmtR(v.salary_max)} per year`) : "See advert";
+  const posts = v.number_of_posts ? `${v.number_of_posts} post${v.number_of_posts>1?"s":""}` : "Number of posts not stated";
+  const share = encodeURIComponent(`${v.job_title} – ${v.facility || v.employer} (${v.province}). Closes ${v.closing_nice}. Ref ${v.reference_number || v.official_source_ref}.`);
+  return `<article class="job" id="${v.vacancy_id}">
+    <div><span class="eyebrow">${v.category_label}${v.is_academic ? " &middot; Teaching setting" : ""}</span>
+      <h3>${v.job_title}</h3>
+      <p class="meta"><b>${v.facility || v.employer}</b><br>${v.employer} &middot; ${v.province}${v.district ? " &middot; " + v.district : ""}</p>
+      <p class="meta">${posts} &middot; ${sal}${v.employment_type && v.employment_type !== "not stated" ? " &middot; " + v.employment_type : ""}<br>Reference: <b>${v.reference_number || v.official_source_ref || "see advert"}</b></p></div>
+    <div class="close"><div class="small muted">Closing date</div><div class="d">${v.closing_nice}</div>${v.closing_time ? `<div class="small">${v.closing_time}</div>` : ""}${badge(v.closing_date)}</div>
+    <div class="actions">
+      <a class="btn" href="${v.source_url}" rel="noopener" target="_blank">View official advert<span class="sr"> for ${v.job_title}</span></a>
+      ${v.application_link ? `<a class="btn ghost" href="${v.application_link}" rel="noopener" target="_blank">Go to official application portal</a>` : ""}
+      <a class="btn ghost" href="https://twitter.com/intent/tweet?text=${share}&url=${encodeURIComponent(location.href.split("#")[0] + "#" + v.vacancy_id)}" target="_blank" rel="noopener">Share on X</a>
+      <button class="btn ghost" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#${v.vacancy_id}');this.textContent='Link copied'">Copy link</button>
+    </div></article>`;
+}
+function render(){
+  const q = $("q").value.toLowerCase().trim(), cat = $("cat").value, prov = $("prov").value, emp = $("emp").value,
+        typ = $("type").value, sal = +$("sal").value, cl = $("close").value, srt = $("sort").value;
+  let rows = DATA.filter(v => (!q || v.search.includes(q)) && (!cat || v.professional_category === cat) &&
+    (!prov || v.province === prov) && (!emp || v.employer === emp) && (!typ || v.employment_type === typ) &&
+    (!sal || (v.salary_basis === "annual" && (v.salary_max || 0) >= sal)) && (!cl || daysLeft(v.closing_date) <= +cl));
+  rows.sort((a, b) => srt === "new" ? b.date_discovered.localeCompare(a.date_discovered) :
+                      srt === "sal" ? (b.salary_max || 0) - (a.salary_max || 0) : a.closing_date.localeCompare(b.closing_date));
+  $("count").textContent = `${rows.length} of ${DATA.length} active advertisements shown`;
+  $("list").innerHTML = rows.map(card).join("") || `<p class="notice">No active vacancies match these filters. Try clearing a filter.</p>`;
+}
+["q","cat","prov","emp","type","sal","close","sort"].forEach(id => $(id).addEventListener("input", render));
+$("reset").onclick = () => { ["q","cat","prov","emp","type","close"].forEach(id => $(id).value = ""); $("sal").value = "0"; $("sort").value = "close"; render(); };
+render();
+if (location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }
+</script>
+<style>.sr{position:absolute;left:-9999px}</style>
+</body>
+</html>

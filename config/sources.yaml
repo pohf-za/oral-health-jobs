@@ -1,0 +1,344 @@
+# POHF Oral Health Jobs Observatory - Source Monitoring Register (configuration)
+# Verification status reflects a manual browser check on 2026-11-30 (Claude, for POHF).
+# Status values: verified | verified_no_adapter | unreachable_at_check | bot_protected | unverified
+# employment_class: core_government | public_institution | secondary_aggregator
+# priority: 1 = must be checked before Friday publication (retry if unavailable)
+#
+# RULES: never bypass CAPTCHA, bot checks, logins or terms of use. Sources that need these are
+# handled by manual check (Planner/task list) instead.
+# Secondary aggregators (GovPage) are used for DISCOVERY ONLY. A vacancy found only on an
+# aggregator is never published until it is matched to an official source.
+
+sources:
+
+  # ---------------- National ----------------
+  - id: dpsa_psvc
+    institution: "Department of Public Service and Administration - Public Service Vacancy Circular"
+    province: "National"
+    url: "https://www.dpsa.gov.za/newsroom/psvc/"
+    source_type: national_circular
+    employment_class: core_government
+    adapter: dpsa_circular
+    access_method: "HTML index -> per-department PDF sections (/dpsa2g/documents/vacancies/YYYY/NN/<letter>.pdf)"
+    frequency: "Weekly (Fridays); not published in December"
+    priority: 1
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Circular 43 of 2026 posted 27 Nov 2026. Sections cover national departments (incl. Health, Defence/SAMHS, Correctional Services when advertising) and provincial administrations. 2027 year programme published on the same page."
+
+  - id: ndoh_vacancies
+    institution: "National Department of Health"
+    province: "National"
+    url: "https://www.health.gov.za/vacancies/"
+    source_type: national_department
+    employment_class: core_government
+    adapter: html_title_table
+    access_method: "HTML table: post title, closing date, PDF advert link"
+    frequency: "Ad hoc"
+    priority: 1
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "No oral health posts listed at verification."
+
+  - id: dpsa_samhs_dcs
+    institution: "SA Military Health Service (Defence) and Department of Correctional Services"
+    province: "National"
+    url: "https://www.dpsa.gov.za/newsroom/psvc/"
+    source_type: national_circular
+    employment_class: core_government
+    adapter: covered_by_dpsa
+    access_method: "Covered through DPSA circular sections (Defence; Correctional Services when present)"
+    frequency: "Weekly"
+    priority: 2
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Own career portals to be added once official URLs are confirmed."
+
+  # ---------------- Provincial e-recruitment / health departments ----------------
+  - id: gp_jobcentre
+    institution: "Gauteng Provincial Government - Professional Job Centre (incl. Gauteng Department of Health)"
+    province: "Gauteng"
+    url: "https://jobs.gauteng.gov.za/Public/Jobs.aspx"
+    source_type: provincial_eportal
+    employment_class: core_government
+    adapter: gauteng_jobcentre
+    access_method: "HTML table of all live jobs + structured job detail pages (Reference, Directorate, Posts, Package, Requirements)"
+    frequency: "Daily updates"
+    priority: 1
+    auth_required: false   # viewing is public; applying requires a candidate account (not used by POHF)
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Old host professionaljobcentre.gpg.gov.za is stopped (HTTP 403). 128 live jobs at check; 17 oral health posts found incl. UP and SMU Oral Health Centres."
+
+  - id: kzn_health
+    institution: "KwaZulu-Natal Department of Health"
+    province: "KwaZulu-Natal"
+    url: "https://www.kznhealth.gov.za/vacancies/"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: kzn_index
+    access_method: "HTML tables (head office, district, hospital circulars) with titles, closing dates and PDF links"
+    frequency: "Ad hoc / weekly"
+    priority: 1
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Old URL /vacancies.htm returns 404. No oral health titles in index at check."
+
+  - id: wc_jobs
+    institution: "Western Cape Government - Jobs (incl. Health and Wellness)"
+    province: "Western Cape"
+    url: "https://www.westerncape.gov.za/jobs-bursaries-and-tenders"
+    source_type: provincial_eportal
+    employment_class: core_government
+    adapter: covered_by_dpsa
+    access_method: "WCG advertises through DPSA circular (section cc) and its e-recruitment system; HTML portal filter by department"
+    frequency: "Weekly"
+    priority: 1
+    auth_required: false
+    status: verified_no_adapter
+    verified_on: "2026-11-30"
+    notes: "Dedicated adapter to be built for the WCG job search once the filter endpoint is mapped."
+
+  - id: ec_health
+    institution: "Eastern Cape Department of Health"
+    province: "Eastern Cape"
+    url: "https://www.echealth.gov.za/index.php/latest-vacancies/category/12-vacancies"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: pdf_listing
+    access_method: "jDownloads listing of PDF circulars (e.g. 'Medical Categories Block Adverts' valid to 15 Feb 2027)"
+    frequency: "Ad hoc"
+    priority: 1
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Block advert PDF (20 Nov 2026) may contain dental posts - parse PDF."
+
+  - id: fs_health
+    institution: "Free State Department of Health"
+    province: "Free State"
+    url: "https://www.fshealth.gov.za/"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: keyword_page
+    access_method: "Website (vacancy page to be mapped); DPSA circular section w"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: unreachable_at_check
+    verified_on: "2026-11-30"
+    notes: "Did not load at check. Covered via DPSA + GovPage until reachable."
+
+  - id: lp_health
+    institution: "Limpopo Department of Health"
+    province: "Limpopo"
+    url: "https://www.doh.limpopo.gov.za/"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: keyword_page
+    access_method: "Website (vacancy page to be mapped); DPSA circular section z; GovPage mirrors departmental circulars"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: unreachable_at_check
+    verified_on: "2026-11-30"
+    notes: "Did not load at check."
+
+  - id: mp_health
+    institution: "Mpumalanga Department of Health"
+    province: "Mpumalanga"
+    url: "https://www.mpuhealth.gov.za/"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: keyword_page
+    access_method: "Website; DPSA circular section aa"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: unreachable_at_check
+    verified_on: "2026-11-30"
+    notes: "Page did not finish loading within 50 s at check."
+
+  - id: nw_health
+    institution: "North West Department of Health"
+    province: "North West"
+    url: "REPLACE-AFTER-VERIFICATION"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: keyword_page
+    access_method: "Official URL to be confirmed; North West did not appear in DPSA circular 43 provincial list"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: unverified
+    verified_on: ""
+    notes: "Manual weekly check until official URL is confirmed."
+
+  - id: nc_health
+    institution: "Northern Cape Department of Health"
+    province: "Northern Cape"
+    url: "REPLACE-AFTER-VERIFICATION"
+    source_type: provincial_health_site
+    employment_class: core_government
+    adapter: keyword_page
+    access_method: "Official URL to be confirmed; DPSA circular section bb"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: unverified
+    verified_on: ""
+    notes: "Manual weekly check until official URL is confirmed."
+
+  # ---------------- Universities that train oral health professionals ----------------
+  - id: uni_smu
+    institution: "Sefako Makgatho Health Sciences University (School of Oral Health Sciences)"
+    province: "Gauteng"
+    url: "https://www.smu.ac.za/vacancies/"
+    source_type: university
+    employment_class: public_institution
+    adapter: keyword_page
+    access_method: "HTML vacancies hub (positions / academic positions)"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Joint GDoH posts at SMU Oral Health Centre are advertised on the Gauteng Job Centre."
+
+  - id: uni_wits
+    institution: "University of the Witwatersrand (School of Oral Health Sciences)"
+    province: "Gauteng"
+    url: "https://www.wits.ac.za/vacancies/"
+    source_type: university
+    employment_class: public_institution
+    adapter: keyword_page
+    access_method: "Vacancy page linking to Oracle iRecruitment (irec.wits.ac.za) vacancy displays"
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: ""
+
+  - id: uni_up
+    institution: "University of Pretoria (School of Dentistry)"
+    province: "Gauteng"
+    url: "REPLACE-AFTER-VERIFICATION"
+    source_type: university
+    employment_class: public_institution
+    adapter: keyword_page
+    access_method: "To be mapped. Joint GDoH posts at UP Oral Health Centre currently advertised on Gauteng Job Centre."
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: unverified
+    verified_on: ""
+    notes: ""
+
+  - id: uni_uwc
+    institution: "University of the Western Cape (Faculty of Dentistry)"
+    province: "Western Cape"
+    url: "https://www.uwc.ac.za/"
+    source_type: university
+    employment_class: public_institution
+    adapter: manual
+    access_method: "Site serves a browser-verification challenge (HTTP 403). Automated access not attempted. Manual weekly check."
+    frequency: "Ad hoc"
+    priority: 2
+    auth_required: false
+    status: bot_protected
+    verified_on: "2026-11-30"
+    notes: "Never bypass bot protection. Manual check or request a vacancy feed / mailing list from UWC HR."
+
+  - id: uni_ukzn
+    institution: "University of KwaZulu-Natal (Dentistry / Dental Therapy and Oral Hygiene)"
+    province: "KwaZulu-Natal"
+    url: "REPLACE-AFTER-VERIFICATION"
+    source_type: university
+    employment_class: public_institution
+    adapter: keyword_page
+    access_method: "To be mapped"
+    frequency: "Ad hoc"
+    priority: 3
+    auth_required: false
+    status: unverified
+    verified_on: ""
+    notes: ""
+
+  - id: uni_cput
+    institution: "Cape Peninsula University of Technology (Dental Technology)"
+    province: "Western Cape"
+    url: "REPLACE-AFTER-VERIFICATION"
+    source_type: university
+    employment_class: public_institution
+    adapter: keyword_page
+    access_method: "To be mapped"
+    frequency: "Ad hoc"
+    priority: 3
+    auth_required: false
+    status: unverified
+    verified_on: ""
+    notes: ""
+
+  - id: uni_dut
+    institution: "Durban University of Technology (Dental Technology)"
+    province: "KwaZulu-Natal"
+    url: "REPLACE-AFTER-VERIFICATION"
+    source_type: university
+    employment_class: public_institution
+    adapter: keyword_page
+    access_method: "To be mapped"
+    frequency: "Ad hoc"
+    priority: 3
+    auth_required: false
+    status: unverified
+    verified_on: ""
+    notes: ""
+
+  # ---------------- Secondary aggregator (discovery only) ----------------
+  - id: govpage
+    institution: "GovPage (privately run government vacancy aggregator)"
+    province: "All"
+    url: "https://www.govpage.co.za/"
+    source_type: aggregator
+    employment_class: secondary_aggregator
+    adapter: govpage
+    access_method: "Health-department tag pages -> articles reproducing DPSA and departmental circular text (POST nn/nnn blocks)"
+    frequency: "Daily"
+    priority: 2
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    tags:
+      - gauteng-health-vacancies
+      - western-cape-department-of-health-wellness-vacancies
+      - kwazulu-natal-department-of-health-vacancies
+      - limpopo-department-of-health-vacancies
+      - mpumalanga-department-of-health-vacancies
+      - eastern-cape-department-of-health-vacancies
+      - free-state-department-of-health-vacancies
+      - northern-cape-department-of-health-vacancies
+      - north-west-department-of-health-vacancies
+      - department-of-health-vacancies
+      - sefako-makgatho-health-sciences-university-smu-vacancies
+    notes: "75 articles scanned on 2026-11-30; found WC Health oral health posts from DPSA circulars 36, 37, 39 and 42. Discovery only: confirm against the official circular before publishing."
+
+  # ---------------- Manual intake ----------------
+  - id: manual_intake
+    institution: "POHF manual intake (staff, members, public reports)"
+    province: "All"
+    url: "config/manual_intake.csv"
+    source_type: manual
+    employment_class: core_government
+    adapter: manual_csv
+    access_method: "CSV/Excel rows entered by POHF staff after checking the official advert"
+    frequency: "Any time"
+    priority: 3
+    auth_required: false
+    status: verified
+    verified_on: "2026-11-30"
+    notes: "Use for adverts from sources without an adapter, and verified public reports."
