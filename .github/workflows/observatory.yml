@@ -1,0 +1,99 @@
+# POHF Oral Health Jobs Observatory - scheduled automation (runs on GitHub, independent of Claude)
+# All times SAST (UTC+2). GitHub cron is UTC and may start a few minutes late at busy times.
+name: Oral Health Jobs Observatory
+
+on:
+  schedule:
+    - cron: "0 3 * * *"     # 05:00 SAST daily   - maintenance: expire closed vacancies, rebuild dashboards
+    - cron: "0 4 * * 5"     # 06:00 SAST Friday  - scan all sources, extract, verify, build dashboards/posters/bulletin
+    - cron: "30 8 * * 5"    # 10:30 SAST Friday  - retry scan (DPSA circular is sometimes posted late morning)
+    - cron: "0 12 * * 5"    # 14:00 SAST Friday  - publish to X (only if approved in Mode A, or Mode B authorised)
+    - cron: "0 13 * * 5"    # 15:00 SAST Friday  - executive report to the ED
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "scan | build | approve | publish | report | friday | maintain"
+        required: true
+        default: "friday"
+      approver:
+        description: "For 'approve': name and role of the approver (e.g. 'N. Surname, Executive Director')"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency: { group: observatory, cancel-in-progress: false }
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    timeout-minutes: 45
+    env:
+      TZ: Africa/Johannesburg
+      X_API_KEY: ${{ secrets.X_API_KEY }}
+      X_API_SECRET: ${{ secrets.X_API_SECRET }}
+      X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+      X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+      OBS_SMTP_HOST: ${{ secrets.OBS_SMTP_HOST }}
+      OBS_SMTP_PORT: ${{ secrets.OBS_SMTP_PORT }}
+      OBS_SMTP_USER: ${{ secrets.OBS_SMTP_USER }}
+      OBS_SMTP_PASSWORD: ${{ secrets.OBS_SMTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y tesseract-ocr >/dev/null
+      - name: Decide command
+        id: cmd
+        run: |
+          S="${{ github.event.schedule }}"
+          case "$S" in
+            "0 3 * * *")  C=maintain ;;
+            "0 4 * * 5")  C=scanbuild ;;
+            "30 8 * * 5") C=scanbuild ;;
+            "0 12 * * 5") C=publish ;;   # with x_enabled false this only records status; posting is manual
+            "0 13 * * 5") C=report ;;
+            *)            C="${{ github.event.inputs.command }}" ;;
+          esac
+          echo "c=$C" >> "$GITHUB_OUTPUT"
+      - name: Run
+        run: |
+          case "${{ steps.cmd.outputs.c }}" in
+            scanbuild) python -m observatory scan && python -m observatory build ;;
+            approve)   python -m observatory approve --by "${{ github.event.inputs.approver }}" ;;
+            *)         python -m observatory ${{ steps.cmd.outputs.c }} ;;
+          esac
+      - name: Save database and weekly outputs to the repository (audit trail)
+        run: |
+          git config user.name "pohf-observatory-bot"
+          git config user.email "observatory-bot@users.noreply.github.com"
+          git add data/observatory.sqlite output/ || true
+          git commit -m "Observatory: ${{ steps.cmd.outputs.c }} $(date +%F_%H%M)" || echo "nothing to commit"
+          git push
+      - name: Prepare public site (public dashboard + bulletins only; internal dashboards are NOT published)
+        run: |
+          mkdir -p _public && cp output/05_Dashboard_and_Analytics/site/index.html output/05_Dashboard_and_Analytics/site/vacancies.json _public/
+          cp -r output/05_Dashboard_and_Analytics/site/bulletins _public/ 2>/dev/null || true
+          echo "jobs.pohf.org.za" > _public/CNAME
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _public }
+      - uses: actions/deploy-pages@v4
+      - name: Keep internal dashboards and posters as a downloadable run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: observatory-internal-${{ github.run_id }}
+          path: |
+            output/05_Dashboard_and_Analytics/site/internal.html
+            output/05_Dashboard_and_Analytics/site/history.html
+            output/07_Social_Media_Assets
+            output/10_Weekly_Executive_Reports
+            output/11_Quality_Assurance_and_Exceptions
+          retention-days: 90
