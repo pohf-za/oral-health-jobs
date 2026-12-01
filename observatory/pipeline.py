@@ -56,6 +56,21 @@ def scan(only: list[str] | None = None) -> dict:
             for v in hits:
                 _, state = upsert(db, v)
                 summary[state] = summary.get(state, 0) + 1
+            if src.get("full_listing") and hits and log["items_seen"]:
+                # Whole listing is read every scan: an active advert from this source that is no longer
+                # listed has been withdrawn or superseded. Kept for history, removed from active views.
+                keys = [v.key() for v in hits]
+                ts = now().isoformat(timespec="seconds")
+                gone = db.execute(
+                    f"SELECT vacancy_id FROM vacancies WHERE source_id=? AND vacancy_status='active' "
+                    f"AND dedupe_key NOT IN ({','.join('?' for _ in keys)})", [src["id"]] + keys).fetchall()
+                for (gid,) in gone:
+                    db.execute("UPDATE vacancies SET vacancy_status='withdrawn', last_updated=? WHERE vacancy_id=?",
+                               (ts, gid))
+                    db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)",
+                               (ts, gid, "withdrawn", "vacancy_status", "active", "withdrawn",
+                                "pipeline: no longer on full listing"))
+                summary["withdrawn"] = summary.get("withdrawn", 0) + len(gone)
             summary["found"] += len(hits)
             summary["ok"] += 1
             status, err = "ok", ""
