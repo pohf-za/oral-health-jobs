@@ -381,7 +381,7 @@ def mpu_ehr(src, log):
         out.append(Vacancy(
             job_title=smart_title(title), employer="Mpumalanga Department of Health", province="Mpumalanga",
             source_id=src["id"], source_url=src["url"], facility=station, district=district,
-            location_classification=location_class(station), reference_number=" ".join(ref.split()),
+            location_classification=location_class(station), reference_number=f"{' '.join(ref.split())} ({district or station})",
             employment_type=employment_type(title), grade=_grade(title), closing_date=parse_date(close),
             application_method="Online (Mpumalanga DoH e-recruitment)", application_link=src["url"],
             employment_class=src["employment_class"], professional_category=cat, is_academic=acad,
