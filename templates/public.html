@@ -6,8 +6,37 @@
 <meta name="description" content="Active public sector vacancies for dentists, dental therapists, oral hygienists, dental assistants, technicians and other oral health professionals in South Africa, compiled by the Public Oral Health Forum.">
 <style>{% include "_brand.css" %}
 .layout{display:grid;grid-template-columns:290px 1fr;gap:24px}
-@media(max-width:900px){.layout{grid-template-columns:1fr}}
-.filters{background:#fff;border:1px solid var(--line);border-top:6px solid var(--navy);padding:16px;align-self:start;position:sticky;top:12px}
+.filters{background:#fff;border:1px solid var(--line);border-top:6px solid var(--navy);padding:16px;align-self:start;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fhead h2{font-size:1.1rem;margin:0}
+.fclose,.fopen,.ffoot,.scrim{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chips:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--blue);background:var(--blue-wash);color:var(--navy);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;border-radius:0}
+.chip span{font-size:1.1rem;line-height:1}
+.chip.clear{background:#fff;border-color:var(--navy)}
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .toolbar{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -24px 12px;padding:8px 24px;border-bottom:1px solid var(--line);flex-wrap:nowrap}
+  .toolbar .count{font-size:.95rem;margin:0;flex:1;min-width:0}
+  .toolbar .count .long{display:none}
+  .fopen{display:inline-flex;flex-shrink:0}
+  .fopen .n{background:#fff;color:var(--navy);min-width:22px;height:22px;display:inline-grid;place-items:center;font-size:.8rem}
+  .fopen .n:empty{display:none}
+  .filters{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:50;max-height:88vh;margin:0;padding:0;border:0;border-top:6px solid var(--navy);display:flex;flex-direction:column;transform:translateY(105%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;box-shadow:0 -8px 24px rgba(0,51,74,.25)}
+  .filters.open{transform:none;visibility:visible;transition:transform .25s ease}
+  .fhead{padding:14px 16px;border-bottom:1px solid var(--line)}
+  .fbody{overflow-y:auto;padding:0 16px 16px;flex:1}
+  .fclose{display:inline-flex}
+  .ffoot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:#fff}
+  .ffoot .btn{flex:1;justify-content:center}
+  .fbody .reset-row{display:none}
+  .scrim{display:block;position:fixed;inset:0;background:rgba(0,51,74,.45);z-index:40;opacity:0;visibility:hidden;transition:opacity .25s}
+  .scrim.open{opacity:1;visibility:visible}
+  body.locked{overflow:hidden}
+  #list,#chips,.job{scroll-margin-top:76px}
+}
+@media(prefers-reduced-motion:reduce){.filters,.scrim{transition:none!important}}
 .filters label{display:block;font-weight:700;font-size:.85rem;margin:12px 0 4px;color:var(--navy)}
 .filters input,.filters select{width:100%;min-height:44px;border:1px solid #9AABB5;border-radius:4px;padding:0 10px;font:inherit;font-size:.95rem;background:#fff}
 .job{background:#fff;border:1px solid var(--line);border-top:6px solid var(--blue);padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:10px 18px}
@@ -16,6 +45,7 @@
 .actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .count{font-weight:700;color:var(--navy)}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar .count{margin:0}
 @media(max-width:600px){.job{grid-template-columns:1fr}.close{text-align:left}}
 </style>
 </head>
@@ -38,8 +68,10 @@
   </section>
 
   <div class="layout">
-    <aside class="filters" aria-label="Filter vacancies">
-      <h2 style="font-size:1.1rem">Find a vacancy</h2>
+    <div class="scrim" id="scrim"></div>
+    <aside class="filters" id="filters" aria-labelledby="fh">
+      <div class="fhead"><h2 id="fh">Find a vacancy</h2><button class="btn ghost fclose" id="fclose" type="button" aria-label="Close filters">Close</button></div>
+      <div class="fbody">
       <label for="q">Keyword</label><input id="q" type="search" placeholder="e.g. hygienist, Pretoria, REFS/057">
       <label for="cat">Profession</label><select id="cat"><option value="">All professions</option>{% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}</select>
       <label for="prov">Province</label><select id="prov"><option value="">All provinces</option>{% for p in provinces %}<option>{{ p }}</option>{% endfor %}</select>
@@ -48,11 +80,15 @@
       <label for="sal">Minimum annual salary</label><select id="sal"><option value="0">Any salary</option><option value="300000">R300 000+</option><option value="500000">R500 000+</option><option value="1000000">R1 000 000+</option></select>
       <label for="close">Closing</label><select id="close"><option value="">Any closing date</option><option value="2">Within 48 hours</option><option value="7">Within 7 days</option><option value="14">Within 14 days</option></select>
       <label for="sort">Sort by</label><select id="sort"><option value="close">Closing soonest</option><option value="new">Newest first</option><option value="sal">Highest salary</option></select>
-      <p style="margin-top:16px"><button class="btn ghost" id="reset" type="button">Clear filters</button></p>
+      <p class="reset-row" style="margin-top:16px"><button class="btn ghost" id="reset" type="button">Clear filters</button></p>
       <p class="small muted">Spotted an error or a vacancy we missed? <a href="{{ report_url }}">Report it to POHF</a>.</p>
+      </div>
+      <div class="ffoot"><button class="btn ghost" id="reset2" type="button">Clear</button><button class="btn" id="apply" type="button">Show results</button></div>
     </aside>
     <section aria-label="Vacancies">
-      <div class="toolbar"><p class="count" id="count" aria-live="polite"></p></div>
+      <div class="toolbar"><p class="count" id="count" aria-live="polite"></p>
+        <button class="btn fopen" id="fopen" type="button" aria-controls="filters" aria-expanded="false">Filters <span class="n" id="fn"></span></button></div>
+      <div class="chips" id="chips" aria-label="Active filters"></div>
       <div class="grid" id="list"></div>
     </section>
   </div>
@@ -97,11 +133,43 @@ function render(){
     (!sal || (v.salary_basis === "annual" && (v.salary_max || 0) >= sal)) && (!cl || daysLeft(v.closing_date) <= +cl));
   rows.sort((a, b) => srt === "new" ? b.date_discovered.localeCompare(a.date_discovered) :
                       srt === "sal" ? (b.salary_max || 0) - (a.salary_max || 0) : a.closing_date.localeCompare(b.closing_date));
-  $("count").textContent = `${rows.length} of ${DATA.length} active advertisements shown`;
+  $("count").innerHTML = `${rows.length} of ${DATA.length} <span class="long">active advertisements </span>shown`;
+  $("apply").textContent = `Show ${rows.length} result${rows.length===1?"":"s"}`;
+  renderChips();
   $("list").innerHTML = rows.map(card).join("") || `<p class="notice">No active vacancies match these filters. Try clearing a filter.</p>`;
 }
+const FIELDS = [["q","Keyword",""],["cat","Profession",""],["prov","Province",""],["emp","Employer",""],["type","Type",""],["sal","Salary","0"],["close","Closing",""]];
+function renderChips(){
+  const active = FIELDS.filter(([id,,def]) => $(id).value.trim() !== def);
+  $("fn").textContent = active.length || "";
+  $("fopen").setAttribute("aria-label", active.length ? `Filters, ${active.length} active` : "Filters");
+  $("chips").innerHTML = active.map(([id,lbl]) => { const el = $(id);
+      const txt = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value.trim();
+      return `<button class="chip" type="button" data-id="${id}" aria-label="Remove filter ${lbl}: ${txt.replace(/"/g,"&quot;")}">${lbl}: ${txt.replace(/</g,"&lt;")} <span aria-hidden="true">&times;</span></button>`; }).join("")
+    + (active.length > 1 ? `<button class="chip clear" type="button" data-id="*">Clear all</button>` : "");
+}
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return;
+  if (b.dataset.id === "*") return clearAll();
+  const f = FIELDS.find(x => x[0] === b.dataset.id); $(f[0]).value = f[2]; render(); });
+function clearAll(){ FIELDS.forEach(([id,,def]) => $(id).value = def); $("sort").value = "close"; render(); }
 ["q","cat","prov","emp","type","sal","close","sort"].forEach(id => $(id).addEventListener("input", render));
-$("reset").onclick = () => { ["q","cat","prov","emp","type","close"].forEach(id => $(id).value = ""); $("sal").value = "0"; $("sort").value = "close"; render(); };
+$("reset").onclick = clearAll; $("reset2").onclick = clearAll;
+const mobile = matchMedia("(max-width:900px)");
+function setSheet(open){
+  if (!mobile.matches) open = false;
+  $("filters").classList.toggle("open", open); $("scrim").classList.toggle("open", open);
+  document.body.classList.toggle("locked", open); $("fopen").setAttribute("aria-expanded", open);
+  if (mobile.matches) { $("filters").setAttribute("role","dialog"); $("filters").setAttribute("aria-modal", open); }
+  else { $("filters").removeAttribute("role"); $("filters").removeAttribute("aria-modal"); }
+  if (open) setTimeout(() => $("fclose").focus(), 50);
+}
+$("fopen").onclick = () => setSheet(true);
+$("fclose").onclick = () => { setSheet(false); $("fopen").focus(); };
+$("apply").onclick = () => { setSheet(false); ($("chips").children.length ? $("chips") : $("list")).scrollIntoView({block:"start"}); $("fopen").focus({preventScroll:true}); };
+$("scrim").onclick = () => setSheet(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("filters").classList.contains("open")) { setSheet(false); $("fopen").focus(); } });
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && mobile.matches) $("apply").click(); });
+mobile.addEventListener("change", () => setSheet(false)); setSheet(false);
 render();
 if (location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }
 </script>
