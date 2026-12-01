@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 
 from .core import ROOT, PROVINCES, Vacancy, classify, smart_title, employment_type, location_class, parse_date, \
     parse_posts, parse_salary, parse_time
-from .fetch import archive, get, pdf_text
+from .fetch import archive, get, pdf_text, post_form
 
 FIELD_LABELS = ["SALARY", "CENTRE", "REQUIREMENTS", "DUTIES", "ENQUIRIES", "APPLICATIONS", "FOR ATTENTION",
                 "CLOSING DATE", "NOTE", "NOTES", "REF NO", "REFERENCE NO"]
@@ -25,7 +25,7 @@ PROVINCE_WORDS = {
     "Eastern Cape": ["eastern cape", "gqeberha", "east london", "mthatha", "buffalo city", "nelson mandela bay"],
     "Free State": ["free state", "bloemfontein", "mangaung", "welkom"],
     "Limpopo": ["limpopo", "polokwane", "mankweng", "thohoyandou", "vhembe", "capricorn"],
-    "Mpumalanga": ["mpumalanga", "mbombela", "nelspruit", "witbank", "emalahleni", "ehlanzeni"],
+    "Mpumalanga": ["mpumalanga", "mbombela", "nelspruit", "witbank", "emalahleni", "ehlanzeni", "gert sibande", "nkangala"],
     "North West": ["north west", "mahikeng", "mafikeng", "rustenburg", "klerksdorp"],
     "Northern Cape": ["northern cape", "kimberley", "upington", "frances baard"],
 }
@@ -359,6 +359,142 @@ def keyword_page(src, log):
     return out
 
 
+def mpu_ehr(src, log):
+    """Mpumalanga Department of Health e-recruitment advert grid (ASP.NET GridView: post number,
+    post station, post name, closing date). Detail pages are postbacks, so requirements are not
+    extracted: every post is flagged for manual completion from the official advert."""
+    soup = BeautifulSoup(get(src["url"]), "lxml")
+    out = []
+    for tr in soup.select("table#GridView1 tr"):
+        cells = [" ".join(td.get_text(" ").split()) for td in tr.find_all("td")]
+        if len(cells) < 5:
+            continue
+        log["items_seen"] += 1
+        _, ref, station, title, close = cells[:5]
+        cat, flags, acad, mgmt = classify(title, station)
+        if not cat:
+            continue
+        district = ""
+        m = re.search(r"(Ehlanzeni|Gert Sibande|Nkangala)", station, re.I)
+        if m:
+            district = m.group(1).title() + " District"
+        out.append(Vacancy(
+            job_title=smart_title(title), employer="Mpumalanga Department of Health", province="Mpumalanga",
+            source_id=src["id"], source_url=src["url"], facility=station, district=district,
+            location_classification=location_class(station), reference_number=" ".join(ref.split()),
+            employment_type=employment_type(title), grade=_grade(title), closing_date=parse_date(close),
+            application_method="Online (Mpumalanga DoH e-recruitment)", application_link=src["url"],
+            employment_class=src["employment_class"], professional_category=cat, is_academic=acad,
+            is_management=mgmt, raw_text=f"{ref} | {station} | {title} | {close}",
+            review_flags=["requirements_not_extracted_check_official_advert"]
+                         + (["internship_or_training_contract"] if "intern" in ref.lower() else []) + flags))
+    return out
+
+
+ORAL_SEARCH_TERMS = ["dental", "oral", "hygien", "maxillo", "orthodont", "prosthodont", "periodont"]
+
+
+def limpopo_erecruit(src, log):
+    """Limpopo Provincial Government eRecruitment (LDOH). Uses the portal's own keyword search per oral
+    health term instead of paging through ~75 pages; each job card gives title, posts, location,
+    salary, reference and closing date."""
+    out, seen = [], set()
+    for kw in ORAL_SEARCH_TERMS:
+        soup = BeautifulSoup(get(f"{src['url']}&q={kw}"), "lxml")
+        for card in soup.select(".job-card"):
+            a = card.select_one("a[href*='job.php']")
+            title_el = card.select_one(".job-title")
+            if not a or not title_el:
+                continue
+            url = urljoin(src["url"], a["href"])
+            if url in seen:
+                continue
+            seen.add(url)
+            log["items_seen"] += 1
+            title = " ".join(title_el.get_text(" ").split())
+            text = " ".join(card.get_text(" ").split())
+            cat, flags, acad, mgmt = classify(title, text)
+            if not cat:
+                continue
+
+            def lab(name):
+                for row in card.select(".job-info-row"):
+                    st = row.find("strong")
+                    if st and st.get_text(strip=True).rstrip(":").lower() == name.lower():
+                        return " ".join(row.get_text(" ").replace(st.get_text(), "", 1).split())
+                return ""
+            loc = re.search(r"Location:\s*(.+?)(?:\s+Salary Level:|$)", text)
+            facility = loc.group(1).strip() if loc else ""
+            posts_m = re.search(r"-\s*(\d+)\s+(\w+)\s+position", text)
+            posts = int(posts_m.group(1)) if posts_m else None
+            pkg = lab("Salary")
+            smin, smax, basis = parse_salary(pkg)
+            out.append(Vacancy(
+                job_title=smart_title(title), employer="Limpopo Department of Health", province="Limpopo",
+                source_id=src["id"], source_url=url, facility=facility,
+                location_classification=location_class(facility), reference_number=lab("Reference No"),
+                number_of_posts=posts, posts_confirmed=posts is not None,
+                employment_type=(posts_m.group(2).lower() if posts_m else employment_type(title)),
+                grade=_grade(title), salary_min=smin, salary_max=smax, salary_basis=basis, salary_text=pkg,
+                closing_date=parse_date(lab("Closing Date")), application_method="Online (Limpopo eRecruitment)",
+                application_link=url, employment_class=src["employment_class"], professional_category=cat,
+                is_academic=acad, is_management=mgmt, raw_text=text[:2500],
+                review_flags=["requirements_not_extracted_check_official_advert"] + flags))
+    return out
+
+
+def ec_erecruit(src, log):
+    """Eastern Cape Provincial eRecruitment (all departments). ASP.NET GridView 'gvAllJobs', 10 per page,
+    paged by postback. Walks every page (bounded) and keeps oral health posts."""
+    html = get(src["url"])
+    out, page, max_pages = [], 1, src.get("max_pages", 80)
+    while True:
+        soup = BeautifulSoup(html, "lxml")
+        for tr in soup.select("#gvAllJobs tr"):
+            def sp(suffix):
+                el = tr.select_one(f"[id$='{suffix}']")
+                return " ".join(el.get_text(" ").split()) if el else ""
+            title = sp("lblJobTitle")
+            if not title:
+                continue
+            log["items_seen"] += 1
+            dept, city, desc = sp("lblDepartment"), sp("lblCity"), sp("lblDescription")
+            cat, flags, acad, mgmt = classify(title, f"{dept} {city}")
+            if not cat:
+                continue
+            pkg = " ".join(x for x in (sp("lblPackage"), ("Level " + sp("Label4")) if sp("Label4") else "") if x)
+            smin, smax, basis = parse_salary(pkg)
+            posts_m = re.search(r"\((\d+)\s*POSTS?\)", title, re.I)
+            out.append(Vacancy(
+                job_title=smart_title(re.sub(r"\s*\(\d+\s*POSTS?\)", "", title, flags=re.I)),
+                employer=f"Eastern Cape Department of {dept}" if dept and not dept.lower().startswith("office") else (dept or "Eastern Cape Provincial Government"),
+                province="Eastern Cape", source_id=src["id"], source_url=src["url"], facility=city,
+                district=city if "district" in city.lower() else "", location_classification=location_class(city),
+                number_of_posts=int(posts_m.group(1)) if posts_m else None, posts_confirmed=bool(posts_m),
+                employment_type=employment_type(title + " " + desc), grade=_grade(title + " " + pkg),
+                salary_min=smin, salary_max=smax, salary_basis=basis, salary_text=pkg,
+                qualifications=desc[:600], experience=_experience(desc), registration=_registration(desc),
+                publication_date=parse_date(sp("lblPostDate")), closing_date=parse_date(sp("lblClosingDate")),
+                application_method="Online (EC Provincial eRecruitment)", application_link=src["url"],
+                employment_class=src["employment_class"], professional_category=cat, is_academic=acad,
+                is_management=mgmt, raw_text=f"{title} | {dept} | {city} | {pkg} | {desc}"[:2500],
+                review_flags=["reference_number_not_on_listing"] + flags))
+        nums = [int(m) for m in re.findall(r"Page\$(\d+)", html)]
+        if page + 1 not in nums or page >= max_pages:
+            if page >= max_pages:
+                log.setdefault("warnings", []).append(f"stopped at max_pages={max_pages}")
+            break
+        form = {i.get("name"): i.get("value", "") for i in soup.select("form input[type=hidden]") if i.get("name")}
+        for sel in soup.select("form select"):
+            opt = sel.select_one("option[selected]") or sel.select_one("option")
+            form[sel.get("name")] = opt.get("value", "") if opt else ""
+        form.update({"__EVENTTARGET": "gvAllJobs", "__EVENTARGUMENT": f"Page${page + 1}"})
+        html = post_form(src["url"], form)
+        page += 1
+    log["pages_scanned"] = page
+    return out
+
+
 def manual_csv(src, log):
     p = ROOT / src["url"]
     if not p.exists():
@@ -390,4 +526,5 @@ ADAPTERS = {
     "dpsa_circular": dpsa_circular, "gauteng_jobcentre": gauteng_jobcentre, "kzn_index": kzn_index,
     "html_title_table": html_title_table, "pdf_listing": pdf_listing, "govpage": govpage,
     "keyword_page": keyword_page, "manual_csv": manual_csv,
+    "mpu_ehr": mpu_ehr, "limpopo_erecruit": limpopo_erecruit, "ec_erecruit": ec_erecruit,
 }

@@ -86,7 +86,7 @@ sources:
     auth_required: false
     status: verified
     verified_on: "2026-11-30"
-    notes: "Old URL /vacancies.htm returns 404. No oral health titles in index at check."
+    notes: "Old URL /vacancies.htm returns 404. Server sends an incomplete TLS chain; fetch.py completes it via AIA (verification stays on). 1 Dec 2026: 132 index rows, no oral health titles. Oral posts inside general circular PDFs are not yet detected."
 
   - id: wc_jobs
     institution: "Western Cape Government - Jobs (incl. Health and Wellness)"
@@ -106,7 +106,7 @@ sources:
   - id: ec_health
     institution: "Eastern Cape Department of Health"
     province: "Eastern Cape"
-    url: "https://www.echealth.gov.za/index.php/latest-vacancies/category/12-vacancies"
+    url: "https://www.echealth.gov.za/index.php/latest-vacancies/category/12-vacancies"   # times out from GitHub (non-SA) servers; see ec_erecruit
     source_type: provincial_health_site
     employment_class: core_government
     adapter: pdf_listing
@@ -117,6 +117,22 @@ sources:
     status: verified
     verified_on: "2026-11-30"
     notes: "Block advert PDF (20 Nov 2026) may contain dental posts - parse PDF."
+
+  - id: ec_erecruit
+    institution: "Eastern Cape Provincial Government eRecruitment (incl. Department of Health)"
+    province: "Eastern Cape"
+    url: "https://erecruitment.ecotp.gov.za/Process/JobTitle.aspx"
+    source_type: provincial_eportal
+    employment_class: core_government
+    adapter: ec_erecruit
+    access_method: "ASP.NET job grid (gvAllJobs), 10 per page, paged by postback; all departments walked"
+    frequency: "Ad hoc / weekly"
+    priority: 1
+    auth_required: false
+    status: verified
+    verified_on: "2026-12-01"
+    max_pages: 80
+    notes: "URL supplied by administrator 1 Dec 2026. At check: 27 pages, 270 posts (254 Health), no oral health titles. Listing shows no reference number - take it from the official advert."
 
   - id: fs_health
     institution: "Free State Department of Health"
@@ -136,32 +152,32 @@ sources:
   - id: lp_health
     institution: "Limpopo Department of Health"
     province: "Limpopo"
-    url: "https://www.doh.limpopo.gov.za/"
-    source_type: provincial_health_site
+    url: "https://erecruitment.limpopo.gov.za/browse?office=HEALTH"
+    source_type: provincial_eportal
     employment_class: core_government
-    adapter: keyword_page
-    access_method: "Website (vacancy page to be mapped); DPSA circular section z; GovPage mirrors departmental circulars"
-    frequency: "Ad hoc"
-    priority: 2
-    auth_required: false
-    status: unreachable_at_check
-    verified_on: "2026-11-30"
-    notes: "Did not load at check."
+    adapter: limpopo_erecruit
+    access_method: "Limpopo Provincial eRecruitment job cards; portal keyword search (q=) per oral health term"
+    frequency: "Ad hoc / weekly"
+    priority: 1
+    auth_required: false   # browsing is public; applying requires a candidate account (not used by POHF)
+    status: verified
+    verified_on: "2026-12-01"
+    notes: "URL supplied by administrator 1 Dec 2026. At check: 673 LDOH posts; search 'dental' returned 4 Dental Assistant Grade 1 posts (ref 81/53: Mankweng, Philadelphia, Malamulele, Elim hospitals) closing 2026-12-18. Old site www.doh.limpopo.gov.za no longer resolves."
 
   - id: mp_health
     institution: "Mpumalanga Department of Health"
     province: "Mpumalanga"
-    url: "https://www.mpuhealth.gov.za/"
-    source_type: provincial_health_site
+    url: "https://ehr.mpuhealth.gov.za/OnlineApp/Advert.aspx"
+    source_type: provincial_eportal
     employment_class: core_government
-    adapter: keyword_page
-    access_method: "Website; DPSA circular section aa"
-    frequency: "Ad hoc"
-    priority: 2
-    auth_required: false
-    status: unreachable_at_check
-    verified_on: "2026-11-30"
-    notes: "Page did not finish loading within 50 s at check."
+    adapter: mpu_ehr
+    access_method: "Public e-recruitment advert grid (post number, station, post name, closing date); detail via postback"
+    frequency: "Ad hoc / weekly"
+    priority: 1
+    auth_required: false   # viewing is public; applying requires a candidate login (not used by POHF)
+    status: verified
+    verified_on: "2026-12-01"
+    notes: "URL supplied by administrator 1 Dec 2026. At check: 26 adverts incl. Oral Hygiene and Dental Therapy 12-month contracts (MPDoH/Intern/Nov/26/29 and /32) in three districts, closing 2026-12-04. Old site www.mpuhealth.gov.za timed out."
 
   - id: nw_health
     institution: "North West Department of Health"
@@ -170,28 +186,28 @@ sources:
     source_type: provincial_health_site
     employment_class: core_government
     adapter: keyword_page
-    access_method: "Official URL to be confirmed; North West did not appear in DPSA circular 43 provincial list"
+    access_method: "Official page http://health.nwpg.gov.za/Vacancies (HTTP only). NOT SCANNED - see notes. Use DPSA circulars and GovPage north-west tag."
     frequency: "Ad hoc"
     priority: 2
     auth_required: false
-    status: unverified
-    verified_on: ""
-    notes: "Manual weekly check until official URL is confirmed."
+    status: security_hold
+    verified_on: "2026-12-01"
+    notes: "SECURITY HOLD 1 Dec 2026: the two files listed on the official vacancies page (vacancy.php?file_id=40 and 41, labelled v_pdf / v_php_pdf, closing 2026-12-31) are 43-byte PHP web shells ('PWNED'), not adverts - the site appears compromised. Do not scan, download from or link to it. Reported to administrator; recommend notifying NW DoH ICT. Review monthly."
 
   - id: nc_health
     institution: "Northern Cape Department of Health"
     province: "Northern Cape"
-    url: "REPLACE-AFTER-VERIFICATION"
-    source_type: provincial_health_site
-    employment_class: core_government
+    url: "https://www.govpage.co.za/northern-cape-department-of-health-vacancies"
+    source_type: aggregator
+    employment_class: secondary_aggregator
     adapter: keyword_page
-    access_method: "Official URL to be confirmed; DPSA circular section bb"
+    access_method: "No official e-recruitment portal confirmed. GovPage NC Health hub page (lists DPSA and departmental circulars 18/2026, 21/2026, 36/2026, 42/2026); also scanned via the govpage source tag"
     frequency: "Ad hoc"
     priority: 2
     auth_required: false
-    status: unverified
-    verified_on: ""
-    notes: "Manual weekly check until official URL is confirmed."
+    status: aggregator_only
+    verified_on: "2026-12-01"
+    notes: "Page supplied by administrator 1 Dec 2026. Leads only - confirm against the official circular before publishing. Replace with the official NC DoH vacancy page when one is confirmed."
 
   # ---------------- Universities that train oral health professionals ----------------
   - id: uni_smu
