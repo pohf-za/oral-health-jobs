@@ -91,7 +91,11 @@ def test_gauteng_adapter_on_saved_page():
     """Uses real page structure captured from jobs.gauteng.gov.za on 2026-11-30."""
     from observatory import adapters
     fx = Path(__file__).parent / "fixtures"
-    adapters.get = lambda url, binary=False: (fx / ("gp_job_detail.html" if "ViewJob" in url else "gp_jobs.html")).read_text()
+    def fake_get(url, binary=False):
+        if "ViewJob" not in url:
+            return (fx / "gp_jobs.html").read_text()
+        return (fx / ("gp_job_detail_psychiatry.html" if "AAA" in url else "gp_job_detail.html")).read_text()
+    adapters.get = fake_get
     src = {"id": "gp_jobcentre", "url": "https://jobs.gauteng.gov.za/Public/Jobs.aspx", "employment_class": "core_government"}
     log = {"items_seen": 0}
     out = adapters.gauteng_jobcentre(src, log)
@@ -100,6 +104,52 @@ def test_gauteng_adapter_on_saved_page():
     assert v.reference_number == "REFS/057509" and v.number_of_posts == 1 and v.directorate == "ORAL HEALTH"
     assert v.closing_date == "2026-12-07" and v.salary_min == 413121 and v.professional_category == "oral_hygienist"
     assert v.source_url == "https://jobs.gauteng.gov.za/Public/ViewJob.aspx?u=9GxFZ3cHtSV6lKtM6BZh0g=="
+
+
+def test_no_false_matches_inside_words():
+    """2 Jan 2027: 'Medical Specialist: Accident and Emergency' was listed as a dental specialist
+    because 'acciDENT' contains 'dent'. Whole-word matching only."""
+    for title, ctx in [("Medical Specialist: Accident and Emergency", "Tembisa Provincial Tertiary Hospital Accident and Emergency"),
+                       ("Medical Officer: Accident and Emergency", ""), ("Incidental Worker", ""),
+                       ("Registrar (Medical): various disciplines", ""), ("Medical Specialist (ENT)", ""),
+                       ("Administration Clerk", "Tembisa Hospital"), ("Electoral Officer", "")]:
+        assert core.classify(title, ctx)[0] is None, title
+
+
+def test_management_admin_clinical_posts_in_oral_health_services():
+    cases = {("Administration Clerk", "Oral Health Centre, Tygerberg"): "oral_health_admin_support",
+             ("Data Capturer", "Dental Clinic"): "oral_health_admin_support",
+             ("Head Clinical Unit Grade 1-2", "University of Pretoria Oral Health Centre Oral and Maxillofacial Pathology"): "oral_health_manager",
+             ("Assistant Director: Oral Health", "Head Office"): "oral_health_manager",
+             ("Professional Nurse", "Maxillofacial and Oral Surgery"): "oral_health_services_other",
+             ("Oral Health Promoter", ""): "oral_health_promotion",
+             ("Dental Therapy (12 Months Contract)", ""): "dental_therapist"}
+    for (title, ctx), want in cases.items():
+        assert core.classify(title, ctx)[0] == want, (title, core.classify(title, ctx))
+    # context-inferred posts are published, with a review flag
+    assert core.publishable(["category_inferred_from_context"])
+
+
+def test_reclassify_excludes_non_oral_health_record():
+    db = setup_db()
+    v = core.Vacancy(job_title="Medical Specialist: Accident and Emergency", employer="Gauteng Department of Health",
+                     province="Gauteng", source_id="gp_jobcentre", source_url="u", reference_number="R1",
+                     facility="Tembisa Provincial Tertiary Hospital", directorate="Accident and Emergency",
+                     closing_date="2099-01-15", professional_category="dental_specialist")
+    core.upsert(db, v)
+    res = core.reclassify_active(db)
+    row = db.execute("select vacancy_status, publication_status from vacancies").fetchone()
+    assert res["excluded"] and tuple(row) == ("excluded", "withheld")
+
+
+def test_kzn_multi_post_row_keeps_only_oral_health_post():
+    from observatory.adapters import _kzn_oral_post
+    t, f = _kzn_oral_post("KH04/2026 Dentist (grade 1 and 2) Chief Diagnostic radiographer (grade 1 and 2) "
+                          "Professional nurse (speciality: advanced midwife) (grade 1-2) KwaMagwa")
+    assert t == "Dentist (grade 1 and 2)" and f == "KwaMagwa"
+    t, f = _kzn_oral_post("UMZIN06/2026 Clinical Programme Coordinator - Health lifestyle School & Oral Health "
+                          "uMzinyathi Health District Office")
+    assert core.classify(t, f)[0] == "oral_health_manager" and "District Office" in f, (t, f)
 
 
 if __name__ == "__main__":
