@@ -476,6 +476,23 @@ def reclassify_active(db: sqlite3.Connection) -> dict:
             db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "updated", "professional_category",
                        r["professional_category"], cat, "reclassify"))
             out["recategorised"].append(f"{r['vacancy_id']} {r['job_title']}: {r['professional_category']} -> {cat}")
+    # The same advert stored twice (e.g. an older copy with a truncated facility): same official source
+    # document, same title and closing date. Keep the most complete record; mark the rest as duplicates.
+    out["duplicates"] = []
+    groups = {}
+    for r in db.execute("SELECT vacancy_id, source_url, job_title, closing_date, facility, date_discovered FROM vacancies "
+                        "WHERE vacancy_status='active' AND source_url<>''").fetchall():
+        groups.setdefault((r["source_url"], r["job_title"].lower().strip(), r["closing_date"]), []).append(r)
+    for rows in groups.values():
+        if len(rows) < 2:
+            continue
+        rows.sort(key=lambda r: (len(r["facility"] or ""), r["date_discovered"] or ""), reverse=True)
+        for r in rows[1:]:
+            db.execute("UPDATE vacancies SET vacancy_status='duplicate', publication_status='withheld', last_updated=? "
+                       "WHERE vacancy_id=?", (ts, r["vacancy_id"]))
+            db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "duplicate", "vacancy_status",
+                       "active", f"duplicate of {rows[0]['vacancy_id']}", "reclassify"))
+            out["duplicates"].append(f"{r['vacancy_id']} = {rows[0]['vacancy_id']}")
     db.commit()
     return out
 
