@@ -19,24 +19,57 @@ FIELD_LABELS = ["SALARY", "CENTRE", "REQUIREMENTS", "DUTIES", "ENQUIRIES", "APPL
                 "CLOSING DATE", "NOTE", "NOTES", "REF NO", "REFERENCE NO"]
 
 PROVINCE_WORDS = {
-    "Gauteng": ["gauteng", "johannesburg", "tshwane", "pretoria", "ekurhuleni", "sedibeng", "west rand"],
-    "Western Cape": ["western cape", "cape town", "overberg", "karoo", "winelands", "west coast", "garden route", "tygerberg"],
-    "KwaZulu-Natal": ["kwazulu", "kzn", "durban", "ethekwini", "pietermaritzburg", "umgungundlovu"],
-    "Eastern Cape": ["eastern cape", "gqeberha", "east london", "mthatha", "buffalo city", "nelson mandela bay"],
-    "Free State": ["free state", "bloemfontein", "mangaung", "welkom"],
-    "Limpopo": ["limpopo", "polokwane", "mankweng", "thohoyandou", "vhembe", "capricorn"],
-    "Mpumalanga": ["mpumalanga", "mbombela", "nelspruit", "witbank", "emalahleni", "ehlanzeni", "gert sibande", "nkangala"],
-    "North West": ["north west", "mahikeng", "mafikeng", "rustenburg", "klerksdorp"],
-    "Northern Cape": ["northern cape", "kimberley", "upington", "frances baard"],
+    "Gauteng": ["gauteng", "johannesburg", "tshwane", "pretoria", "ekurhuleni", "sedibeng", "west rand", "soweto",
+                "tembisa", "kalafong", "steve biko", "chris hani baragwanath", "charlotte maxeke", "helen joseph", "george mukhari"],
+    "Western Cape": ["western cape", "cape town", "overberg", "karoo", "winelands", "west coast", "garden route",
+                     "tygerberg", "mitchells plain", "mitchell's plain", "groote schuur", "worcester", "paarl"],
+    "KwaZulu-Natal": ["kwazulu", "kzn", "durban", "ethekwini", "pietermaritzburg", "umgungundlovu", "umzinyathi",
+                      "ngwelezana", "ugu", "ilembe", "zululand", "amajuba", "uthukela", "king cetshwayo", "harry gwala"],
+    "Eastern Cape": ["eastern cape", "gqeberha", "port elizabeth", "east london", "mthatha", "buffalo city",
+                     "nelson mandela bay", "or tambo", "amathole", "chris hani district", "sarah baartman", "joe gqabi"],
+    "Free State": ["free state", "bloemfontein", "mangaung", "welkom", "lejweleputswa", "thabo mofutsanyana", "fezile dabi", "xhariep"],
+    "Limpopo": ["limpopo", "polokwane", "mankweng", "thohoyandou", "vhembe", "capricorn", "malamulele", "tzaneen",
+                "letaba", "sekhukhune", "waterberg", "mopani", "seshego", "giyani", "lebowakgomo", "elim hospital",
+                "philadelphia hospital", "dennilton", "mokopane", "siloam"],
+    "Mpumalanga": ["mpumalanga", "mbombela", "nelspruit", "witbank", "emalahleni", "ehlanzeni", "gert sibande",
+                   "nkangala", "rob ferreira", "themba hospital", "middelburg", "ermelo", "piet retief", "barberton"],
+    "North West": ["north west", "mahikeng", "mafikeng", "rustenburg", "klerksdorp", "bojanala", "dr kenneth kaunda",
+                   "ngaka modiri molema", "dr ruth segomotsi mompati", "potchefstroom", "brits"],
+    "Northern Cape": ["northern cape", "kimberley", "upington", "frances baard", "namakwa", "pixley ka seme",
+                      "zf mgcawu", "john taolo gaetsewe", "kuruman", "springbok", "de aar"],
 }
 
 
-def guess_province(text: str, default: str = "National") -> str:
+def guess_province(text: str, default: str | None = "National") -> str | None:
+    """Province named in free text (facility, district, town). Whole-word matches only."""
     t = (text or "").lower()
     for prov, words in PROVINCE_WORDS.items():
-        if any(w in t for w in words):
+        if any(re.search(r"\b" + re.escape(w) + r"\b", t) for w in words):
             return prov
     return default
+
+
+_SECTION_RX = re.compile(r"PROVINCIAL\s+ADMINISTRATION\s*:\s*(EASTERN\s+CAPE|FREE\s+STATE|GAUTENG|KWAZULU[\s-]*NATAL|"
+                         r"LIMPOPO|MPUMALANGA|NORTH\s+WEST|NORTHERN\s+CAPE|WESTERN\s+CAPE)", re.I)
+
+
+def section_province(text: str) -> str | None:
+    """Province stated in a DPSA circular section heading ('PROVINCIAL ADMINISTRATION: LIMPOPO').
+    The heading inside the PDF is more reliable than the link label on the DPSA page."""
+    m = _SECTION_RX.search(text or "")
+    if not m:
+        return None
+    key = re.sub(r"[\s-]+", " ", m.group(1).lower())
+    return {"kwazulu natal": "KwaZulu-Natal"}.get(key, key.title())
+
+
+def _split_facilities(centre: str) -> tuple[str, int | None]:
+    """'Malamulele Hospital (1 Post) Elim Hospital (1 Post) ...' -> ('Malamulele Hospital, Elim Hospital, ...', 2).
+    Returns (facility text, total posts stated per facility or None)."""
+    parts = re.findall(r"([A-Z][^()]*?)\s*\((\d{1,3})\s*posts?\)", centre or "", re.I)
+    if len(parts) < 2:
+        return (centre or "").strip(), None
+    return ", ".join(p[0].strip(" ,;&-") for p in parts), sum(int(p[1]) for p in parts)
 
 
 # ---------------------------------------------------------------- DPSA-style post block parser
@@ -68,6 +101,7 @@ def parse_post_blocks(text: str, *, employer: str, province: str, source_id: str
             if m:
                 header_closing = m.group(1)
             continue
+        chunk = re.sub(r"\n\s*\d{1,4}\s*(?=\n)", "", chunk)      # page numbers left in the PDF text layer
         f = _fields(chunk[:6000])
         head = f["_head"]
         m = re.match(r"POST\s+(\d{1,3}\s*/\s*\d{1,4})\s*:\s*(.*)", head)
@@ -85,9 +119,12 @@ def parse_post_blocks(text: str, *, employer: str, province: str, source_id: str
         sal = f.get("SALARY", "")
         smin, smax, basis = parse_salary(sal)
         req = f.get("REQUIREMENTS", "")
-        centre = f.get("CENTRE", "")
-        posts = parse_posts(title + " " + rest)
+        centre, facility_posts = _split_facilities(f.get("CENTRE", ""))
+        posts = parse_posts(title + " " + rest) or facility_posts
         prov = province if province != "National" else guess_province(centre + " " + rest)
+        named = guess_province(centre + " " + rest, None)
+        if named and prov != "National" and named != prov:
+            flags = flags + ["province_mismatch_check"]   # e.g. Limpopo hospitals in a section labelled Mpumalanga
         v = Vacancy(
             job_title=smart_title(re.sub(r"\s*\(?x\s?\d+\s*posts?\)?", "", title, flags=re.I).strip()),
             employer=employer, province=prov, source_id=source_id, source_url=source_url,
@@ -170,6 +207,10 @@ def dpsa_circular(src, log):
                       scope="National" if national else "Provincial")
         text, method = pdf_text(data)
         log["items_seen"] += 1
+        heading = section_province(text)
+        if heading and heading != prov:
+            log.setdefault("notes", []).append(f"section '{name}' ({url.rsplit('/', 1)[-1]}) heading says {heading}")
+            prov, national = heading, False
         employer = (f"National Department: {name}" if national else f"{prov} Provincial Government")
         hits = parse_post_blocks(text, employer=employer, province="National" if national else prov,
                                  source_id=src["id"], source_url=url, source_document=str(doc.name),
