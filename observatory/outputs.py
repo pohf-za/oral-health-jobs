@@ -83,7 +83,10 @@ def enrich(r) -> dict:
 
 def data():
     db = connect()
-    rows = [enrich(r) for r in db.execute("SELECT * FROM vacancies ORDER BY closing_date, province, job_title")]
+    # Records found not to be oral health posts, and duplicates, stay in the database and audit log
+    # but are left out of every dashboard, count and export.
+    rows = [enrich(r) for r in db.execute("SELECT * FROM vacancies WHERE vacancy_status NOT IN ('excluded','duplicate') "
+                                          "ORDER BY closing_date, province, job_title")]
     act = [v for v in rows if v["vacancy_status"] == "active"]
     pub = [v for v in act if v["publication_status"] in ("pending", "approved", "published") and publishable(v["flags"])]
     return db, rows, act, pub
