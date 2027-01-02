@@ -310,7 +310,7 @@ def validate(v: Vacancy) -> list[str]:
 
 BLOCKING_FLAGS = {"missing_source_url", "missing_closing_date", "aggregator_only_needs_official_match",
                   "RISK_unusual_or_fraud_signal", "ai_extracted_needs_check", "conflicting_closing_date",
-                  "not_oral_health"}
+                  "not_oral_health", "province_mismatch_check"}
 
 
 def publishable(flags: list[str]) -> bool:
@@ -493,8 +493,64 @@ def reclassify_active(db: sqlite3.Connection) -> dict:
             db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "duplicate", "vacancy_status",
                        "active", f"duplicate of {rows[0]['vacancy_id']}", "reclassify"))
             out["duplicates"].append(f"{r['vacancy_id']} = {rows[0]['vacancy_id']}")
+    _merge_cross_source(db, ts, out)
     db.commit()
     return out
+
+
+def _norm_title(t: str) -> str:
+    t = re.sub(r"\(?\bx\s?\d+\s*posts?\)?", " ", (t or "").lower())
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", t).split())
+
+
+def _norm_facilities(f: str) -> list[str]:
+    parts = re.split(r"\s*(?:,|;|\band\b|&)\s*", re.sub(r"\(\d+\s*posts?\)", "", (f or "").lower()))
+    return [" ".join(re.sub(r"[^a-z0-9]+", " ", p).split()) for p in parts if p.strip()]
+
+
+GRANULAR_SOURCES_LAST = ("dpsa_psvc", "govpage")   # circular-wide sources; a provincial portal listing is preferred
+
+
+def _merge_cross_source(db, ts, out):
+    """The same post advertised on two official channels (e.g. the DPSA circular lists 'Dental Assistant, 4 posts at
+    Malamulele, Elim, Mankweng and Philadelphia Hospitals' while the Limpopo portal lists each hospital separately).
+    If every facility of the circular record is covered by portal records with the same title, province and closing
+    date, the circular record becomes a duplicate (the portal records carry direct application links). If the closing
+    dates differ, all records are flagged conflicting_closing_date and withheld until checked."""
+    out.setdefault("cross_source", [])
+    act = db.execute("SELECT vacancy_id, source_id, job_title, province, facility, closing_date, review_flags, vacancy_status "
+                     "FROM vacancies WHERE vacancy_status IN ('active','closed')").fetchall()
+    portal = [r for r in act if r["source_id"] not in GRANULAR_SOURCES_LAST]
+    for c in (r for r in act if r["source_id"] in GRANULAR_SOURCES_LAST):
+        facs = _norm_facilities(c["facility"])
+        if not facs:
+            continue
+        def _covers(p, f):
+            pf = " ".join(_norm_facilities(p["facility"]))
+            return bool(f and pf) and (f in pf or pf in f)
+        matches = [p for p in portal if p["province"] == c["province"] and _norm_title(p["job_title"]) == _norm_title(c["job_title"])
+                   and any(_covers(p, f) for f in facs)]
+        covered = {f for f in facs for p in matches if _covers(p, f)}
+        if not matches or len(covered) < len(facs):
+            continue
+        matches = [p for p in matches if p["vacancy_status"] == c["vacancy_status"] or c["vacancy_status"] == "closed"]
+        if not matches:
+            continue
+        if all(p["closing_date"] == c["closing_date"] for p in matches):
+            db.execute("UPDATE vacancies SET vacancy_status='duplicate', publication_status='withheld', last_updated=? "
+                       "WHERE vacancy_id=?", (ts, c["vacancy_id"]))
+            ids = ", ".join(p["vacancy_id"] for p in matches)
+            db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, c["vacancy_id"], "duplicate", "vacancy_status",
+                       "active", f"same posts as {ids}", "reclassify"))
+            out["cross_source"].append(f"{c['vacancy_id']} duplicate of {ids}")
+        elif c["vacancy_status"] == "active":
+            for r in [c] + matches:
+                flags = sorted(set(json.loads(r["review_flags"] or "[]")) | {"conflicting_closing_date"})
+                db.execute("UPDATE vacancies SET review_flags=?, publication_status='withheld', last_updated=? WHERE vacancy_id=?",
+                           (json.dumps(flags), ts, r["vacancy_id"]))
+                db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "flagged", "review_flags", "",
+                           "conflicting_closing_date (cross-source)", "reclassify"))
+            out["cross_source"].append(f"{c['vacancy_id']} closing dates differ from " + ", ".join(p["vacancy_id"] for p in matches))
 
 
 def expire_closed(db: sqlite3.Connection) -> int:
