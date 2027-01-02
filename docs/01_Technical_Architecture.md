@@ -44,7 +44,17 @@ Adding a source: add an entry to `sources.yaml`. If the page structure is new, a
 
 ## Classification
 
-`taxonomy.yaml` maps post **titles** to 12 categories (dentists, specialists, registrars, therapists, hygienists, assistants, technicians, technologists, managers, researchers, community service, academic). Directorate/facility text is used only as context for generic titles such as "Head Clinical Unit" at an Oral Health Centre; those are flagged for review. Requirements text is never used for inclusion (it often contains "oral and written communication"). Flags `is_academic` (teaching setting) and `is_management` are recorded separately so a post can be both "Dentist" and "teaching setting".
+`taxonomy.yaml` defines which posts count as public service oral health posts. The Observatory covers **clinical, management and administrative posts in public oral health services**:
+
+| Group | Categories | How a post qualifies |
+|---|---|---|
+| Clinical | Dentists, dental specialists, registrars, community service dentists, dental therapists, oral hygienists, dental assistants, dental technicians and technologists, oral health promotion | The post **title** names the profession (whole words only) |
+| Management | Oral health managers (e.g. Assistant Director: Oral Health, Chief Oral Hygienist, Head Clinical Unit at an Oral Health Centre) | Title names oral health management, or a management title in an oral health directorate/facility |
+| Administrative and support | Administration clerks, data capturers, receptionists, secretaries, supply chain, cleaners etc. | A generic title **and** a directorate, facility or institution that is an oral health service (e.g. "Oral Health Centre", "Dental Clinic", "Directorate: Oral Health") |
+| Other clinical in oral health services | e.g. professional nurse in Maxillofacial and Oral Surgery | As above |
+| Academic | Lecturers, professors at oral health teaching platforms | As above |
+
+Rules: all patterns match **whole words only** (fixed 2 January 2027, after "Medical Specialist: Accident and Emergency" was listed because "acci-dent" contains "dent"). Requirements text is never used for inclusion. Posts included only through their directorate/facility are published with the review flag `category_inferred_from_context`. Every daily maintenance run re-checks all active and closed records against the current rules: records that no longer qualify are set to `excluded` (kept for audit, never published), and changed categories are updated, each with an audit-log entry. Flags `is_academic` (teaching setting) and `is_management` are recorded separately.
 
 ## Data quality rules (`core.validate`)
 
