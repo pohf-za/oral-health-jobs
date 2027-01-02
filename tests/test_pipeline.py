@@ -164,6 +164,66 @@ def test_same_advert_stored_twice_is_marked_duplicate():
     assert rows == {"KwaMagwa": "duplicate", "KwaMagwaza Hospital": "active"} and res["duplicates"]
 
 
+DPSA_LIMPOPO = """
+PROVINCIAL ADMINISTRATION: LIMPOPO
+DEPARTMENT OF HEALTH
+CLOSING DATE : 21 December 2026
+OTHER POSTS
+POST 44/638 : DENTAL ASSISTANT GRADE 1 (X4 POSTS)
+SALARY : R225 777 per annum
+CENTRE : Malamulele Hospital (1 Post)
+412
+Elim Hospital (1 Post)
+Mankweng Hospital (1 Post)
+Philadelphia Hospital (1 Post)
+REQUIREMENTS : Registration with the HPCSA as Dental Assistant.
+"""
+
+
+def test_dpsa_section_heading_decides_province_and_facilities_are_clean():
+    from observatory.adapters import parse_post_blocks, section_province
+    assert section_province(DPSA_LIMPOPO) == "Limpopo"
+    assert section_province("PROVINCIAL ADMINISTRATION: KWAZULU-NATAL") == "KwaZulu-Natal"
+    v = parse_post_blocks(DPSA_LIMPOPO, employer="Limpopo Provincial Government", province="Limpopo",
+                          source_id="dpsa_psvc", source_url="https://dpsa/44/bb.pdf", circular="DPSA 44/2026")[0]
+    assert v.facility == "Malamulele Hospital, Elim Hospital, Mankweng Hospital, Philadelphia Hospital", v.facility
+    assert v.number_of_posts == 4 and "412" not in v.facility
+    assert "province_mismatch_check" not in v.review_flags
+    # A section wrongly labelled Mpumalanga: the Limpopo hospitals trigger a blocking province check
+    w = parse_post_blocks(DPSA_LIMPOPO, employer="x", province="Mpumalanga", source_id="dpsa_psvc",
+                          source_url="u", circular="DPSA 44/2026")[0]
+    assert "province_mismatch_check" in w.review_flags and not core.publishable(w.review_flags)
+
+
+def _cross_source_setup(portal_closing):
+    db = setup_db()
+    core.upsert(db, core.Vacancy(job_title="Dental Assistant Grade 1", employer="Limpopo Provincial Government", province="Limpopo",
+                                 source_id="dpsa_psvc", source_url="https://dpsa/44/bb.pdf", official_source_ref="DPSA 44/2026 post 44/638",
+                                 facility="Malamulele Hospital, Elim Hospital, Mankweng Hospital, Philadelphia Hospital",
+                                 number_of_posts=4, closing_date="2099-12-21", professional_category="dental_assistant"))
+    for i, h in enumerate(["Mankweng Hospital", "Philadelphia Hospital", "Malamulele Hospital", "Elim Hospital"]):
+        core.upsert(db, core.Vacancy(job_title="Dental Assistant Grade 1", employer="Limpopo Department of Health", province="Limpopo",
+                                     source_id="lp_health", source_url=f"https://erecruitment.limpopo.gov.za/job.php?id={i}",
+                                     reference_number=f"81/53/{h}", facility=h, number_of_posts=1,
+                                     closing_date=portal_closing, professional_category="dental_assistant"))
+    return db
+
+
+def test_circular_advert_covered_by_portal_listings_is_a_duplicate():
+    db = _cross_source_setup("2099-12-21")
+    res = core.reclassify_active(db)
+    st = dict(db.execute("select source_id, vacancy_status from vacancies where source_id='dpsa_psvc'").fetchall())
+    assert st["dpsa_psvc"] == "duplicate" and res["cross_source"]
+    assert db.execute("select count(*) from vacancies where vacancy_status='active'").fetchone()[0] == 4
+
+
+def test_cross_source_closing_date_conflict_is_withheld():
+    db = _cross_source_setup("2099-12-18")
+    core.reclassify_active(db)
+    rows = db.execute("select publication_status, review_flags from vacancies").fetchall()
+    assert all(r[0] == "withheld" and "conflicting_closing_date" in r[1] for r in rows)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
