@@ -4,51 +4,71 @@
 # Order matters: the first category whose pattern matches the title wins.
 
 categories:
+  # All patterns use word boundaries (\b) so that words such as "acciDENT", "inciDENTal",
+  # "moRAL" or "electORAL" can never trigger a match (fixed 2 Jan 2027 after a
+  # "Medical Specialist: Accident and Emergency" post was wrongly listed).
   - id: dental_registrar
     label: "Dental registrars"
-    title_patterns: ['registrar.*(dent|maxillo|orthodont|prosthodont|periodont|oral)', '(dent|maxillo|orthodont|prosthodont|periodont|oral).*registrar']
+    title_patterns: ['\bregistrar\b.*\b(dental|dentistry|maxillo-?\s?facial|orthodontics?|prosthodontics?|periodontics?|oral (medicine|pathology|surgery|radiology))\b', '\b(dental|dentistry|maxillo-?\s?facial|orthodontics?|prosthodontics?|periodontics?)\b.*\bregistrar\b']
   - id: dental_specialist
     label: "Dental specialists"
-    title_patterns: ['dental specialist', 'specialist.*(dent|maxillo|orthodont|prosthodont|periodont|oral)', 'maxillo-?\s?facial', 'orthodontist', 'prosthodontist', 'periodontist', 'oral (and|&) maxillofacial', 'oral (medicine|patholog|surg|radiolog)', 'paediatric dent', 'pediatric dent', 'community dentistry specialist', 'endodontist']
+    title_patterns: ['\bdental specialists?\b', '\bspecialist\b.*\b(dental|dentistry|maxillo-?\s?facial|orthodontics?|prosthodontics?|periodontics?|endodontics?|oral (medicine|pathology|surgery|radiology))\b', '\bmaxillo-?\s?facial\b', '\b(orthodontist|prosthodontist|periodontist|endodontist)s?\b', '\boral (and|&) maxillo', '\boral (medicine|pathology|surgery|surgeon|radiology)\b', '\bpa?ediatric dentist', '\bcommunity dentistry specialist\b']
   - id: community_service_dentist
     label: "Community service dentists"
-    title_patterns: ['community service.*dent', 'dent.*community service']
+    title_patterns: ['\bcommunity service\b.*\b(dentist|dental)\b', '\b(dentist|dental)\b.*\bcommunity service\b']
   - id: oral_health_manager
     label: "Oral health managers"
-    title_patterns: ['(manager|director|coordinator|co-ordinator|head|chief).*(oral health|dental|dentistry)', '(oral health|dental).*(manager|director|coordinator|co-ordinator)', 'clinical manager.*dent', 'principal dentist', 'chief dentist', 'chief dental', 'chief oral hygienist']
+    title_patterns: ['\b(manager|director|coordinator|co-ordinator|head|chief|supervisor)\b.*\b(oral health|dental|dentistry)\b', '\b(oral health|dental)\b.*\b(manager|director|coordinator|co-ordinator|supervisor)\b', '\bclinical manager\b.*\b(dental|dentistry|oral health)\b', '\b(principal|chief) dentist\b', '\bchief dental\b', '\bchief oral hygienist\b']
   - id: dental_therapist
     label: "Dental therapists"
-    title_patterns: ['dental therap']
+    title_patterns: ['\bdental therap(ist|y)']
   - id: oral_hygienist
     label: "Oral hygienists"
-    title_patterns: ['oral hygien', 'dental hygien']
+    title_patterns: ['\b(oral|dental) hygien(ist|e)']
   - id: dental_assistant
     label: "Dental assistants"
-    title_patterns: ['dental assistant', 'dental surgery assistant', 'dental chairside']
+    title_patterns: ['\bdental assistants?\b', '\bdental surgery assistants?\b', '\bdental chairside\b']
   - id: dental_technologist
     label: "Dental technologists"
-    title_patterns: ['dental technolog']
+    title_patterns: ['\bdental technolog']
   - id: dental_technician
     label: "Dental technicians"
-    title_patterns: ['dental techn', 'dental laborator', 'dental lab']
+    title_patterns: ['\bdental technicians?\b', '\bdental laborator', '\bdental lab\b']
   - id: oral_health_researcher
     label: "Oral health researchers"
-    title_patterns: ['research.*(oral|dent)', '(oral|dent).*research']
+    title_patterns: ['\bresearch\w*\b.*\b(oral health|dental|dentistry)\b', '\b(oral health|dental|dentistry)\b.*\bresearch']
+  - id: oral_health_admin_support
+    label: "Administrative and support staff in oral health services"
+    title_patterns: ['\b(admin\w*|clerk|data capturer|receptionist|secretary|personal assistant|office manager)\b.*\b(oral health|dental|dentistry)\b', '\b(oral health|dental|dentistry)\b.*\b(admin\w*|clerk|data capturer|receptionist|secretary)\b']
+  - id: oral_health_promotion
+    label: "Oral health promotion and public health"
+    title_patterns: ['\boral health (promot|educat|practitioner|officer|worker)', '\b(health promot\w*|health educat\w*)\b.*\boral health\b']
   - id: dentist
     label: "Dentists"
-    title_patterns: ['\bdentist', 'dental officer', 'dental practitioner', 'dental surgeon', 'senior dentist']
+    title_patterns: ['\bdentists?\b', '\bdental (officer|practitioner|surgeon)s?\b', '\bsenior dentist\b']
 
-# Generic titles that are included only when the directorate/facility/institution is oral-health specific.
-# These are always flagged for manual review.
+# Generic titles (management, administrative, clinical) are included only when the
+# directorate / facility / institution is itself an oral health service, e.g.
+# "Administration Clerk - Oral Health Centre" or "Head Clinical Unit - Maxillofacial and Oral Surgery".
+# They are published (POHF covers management, administrative and clinical posts in public oral
+# health services) and carry the review flag category_inferred_from_context.
 context_titles:
-  patterns: ['head clinical unit', 'clinical manager', 'lecturer', 'professor', 'researcher', 'deputy director', 'assistant director', 'operational manager', 'clinical executive', 'head of department', 'medical officer', 'administrative officer', 'health promot']
-  context_patterns: ['oral health', 'dental', 'dentistry', 'maxillofacial', 'maxillo-facial', 'odontolog', 'orthodont', 'prosthodont', 'periodont']
-  default_category: oral_health_manager
+  admin_patterns: ['\badmin\w*', '\bclerk\b', '\bdata capturer\b', '\breceptionist\b', '\bsecretary\b', '\bpersonal assistant\b', '\boffice manager\b', '\brecords?\b', '\bsupply chain\b', '\bfinance\b', '\bhuman resource', '\bprocurement\b', '\bstores?\b', '\bgeneral assistant\b', '\bhousekeep', '\bdriver\b', '\bcleaner\b', '\bporter\b']
+  management_patterns: ['\bhead clinical unit\b', '\bclinical manager\b', '\bclinical executive\b', '\bhead of department\b', '\b(deputy|assistant|chief) director\b', '\bdirector\b', '\bmanager\b', '\bcoordinator\b', '\bco-ordinator\b', '\bsupervisor\b', '\bhead\b']
+  academic_patterns: ['\blecturer\b', '\bprofessor\b', '\bresearcher\b', '\bresearch fellow\b', '\btutor\b']
+  clinical_patterns: ['\bmedical officer\b', '\bmedical specialist\b', '\bprofessional nurse\b', '\bradiographer\b', '\bsterili[sz]ation\b', '\bhealth promot\w*', '\bpharmac\w*', '\banaesthet\w*', '\bspeech\b', '\bdietitian\b']
+  # Context must name an oral health service with whole words
+  context_patterns: ['\boral health\b', '\bdental\b', '\bdentistry\b', '\bmaxillo-?\s?facial\b', '\bodontolog\w*', '\borthodontics?\b', '\bprosthodontics?\b', '\bperiodontics?\b', '\boral (and|&) dental\b', '\boral (medicine|pathology|surgery|radiology)\b']
+  admin_category: oral_health_admin_support
+  management_category: oral_health_manager
   academic_category: academic_oral_health
+  clinical_category: oral_health_services_other
 
 extra_categories:
   - id: academic_oral_health
     label: "Academic oral health professionals"
+  - id: oral_health_services_other
+    label: "Other clinical posts in oral health services"
 
 # Flags (not exclusive): applied in addition to the category
 flags:
@@ -56,7 +76,7 @@ flags:
   management: ['manager', 'director', 'head', 'chief', 'principal', 'coordinator', 'co-ordinator', 'supervisor', 'asd', 'assistant director']
 
 # Titles that must never be classified as oral health even if a pattern matches
-exclusions: ['accidental', 'incidental', 'oriental', 'doctoral', 'moral', 'electoral', 'oral and written', 'aural', 'dental aide training only']
+exclusions: ['accident', 'accidental', 'incidental', 'oriental', 'doctoral', 'moral', 'electoral', 'oral and written', 'aural', 'dental aide training only']
 
 # Signals that trigger fraud/unusual-instruction escalation (never auto-published)
 risk_signals: ['payment', 'pay a fee', 'application fee', 'processing fee', 'deposit', 'whatsapp only', '@gmail.com', '@yahoo.', '@outlook.com', 'send money', 'ewallet', 'e-wallet', 'cash send']
