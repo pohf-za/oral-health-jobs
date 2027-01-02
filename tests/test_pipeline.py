@@ -152,6 +152,18 @@ def test_kzn_multi_post_row_keeps_only_oral_health_post():
     assert core.classify(t, f)[0] == "oral_health_manager" and "District Office" in f, (t, f)
 
 
+def test_same_advert_stored_twice_is_marked_duplicate():
+    db = setup_db()
+    base = dict(job_title="Dentist (grade 1 and 2)", employer="KwaZulu-Natal Department of Health", province="KwaZulu-Natal",
+                source_id="kzn_health", source_url="https://www.kznhealth.gov.za/KH04.2026.pdf", closing_date="2099-02-05",
+                professional_category="dentist")
+    core.upsert(db, core.Vacancy(facility="KwaMagwa", **base))
+    core.upsert(db, core.Vacancy(facility="KwaMagwaza Hospital", **base))
+    res = core.reclassify_active(db)
+    rows = dict(db.execute("select facility, vacancy_status from vacancies").fetchall())
+    assert rows == {"KwaMagwa": "duplicate", "KwaMagwaza Hospital": "active"} and res["duplicates"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
