@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from .core import ROOT, PROVINCES, Vacancy, classify, smart_title, employment_type, location_class, parse_date, \
+from .core import ROOT, PROVINCES, TAXONOMY, Vacancy, classify, smart_title, employment_type, location_class, parse_date, \
     parse_posts, parse_salary, parse_time
 from .fetch import archive, get, pdf_text, post_form
 
@@ -182,7 +182,15 @@ def dpsa_circular(src, log):
     return out
 
 
-_OH_FACILITY = re.compile(r"oral health|dental|dentistry|maxillo|odontolog", re.I)
+_OH_FACILITY = re.compile(r"\b(oral health|dental|dentistry|maxillo-?\s?facial|odontolog\w*)\b", re.I)
+
+
+def _generic_title(title: str) -> bool:
+    """True for management / administrative / academic / clinical titles that are oral health posts only when
+    the directorate says so (e.g. 'Administration Clerk', directorate 'Oral Health')."""
+    ct = TAXONOMY["context_titles"]
+    return any(re.search(p, title, re.I) for k in ("admin_patterns", "management_patterns", "academic_patterns",
+                                                    "clinical_patterns") for p in ct[k])
 
 
 def _gauteng_rows(src):
@@ -219,7 +227,7 @@ def gauteng_jobcentre(src, log):
     for title, dept, inst, pkg, close, url in _gauteng_rows(src):
         log["items_seen"] += 1
         cat, flags, acad, mgmt = classify(title, inst)
-        if not cat:
+        if not cat and not _generic_title(title):
             continue
         d = BeautifulSoup(get(url), "lxml")
         for s in d(["script", "style"]):
@@ -234,9 +242,11 @@ def gauteng_jobcentre(src, log):
         posts = parse_posts(lab("Number of Posts", "Package"))
         req = lab("Requirements", "Duties")
         notes = t[t.find("Notes"):t.find("Notes") + 3000] if "Notes" in t else ""
-        if cat == "oral_health_manager" and "category_inferred_from_context" in flags:
-            cat2, flags2, *_ = classify(title, directorate + " " + inst)
-            cat = cat2 or cat
+        if not cat or "category_inferred_from_context" in flags:
+            # Generic management / administrative / clinical title: decide from the directorate too
+            cat, flags, acad, mgmt = classify(title, directorate + " " + inst)
+            if not cat:
+                continue
         if "category_inferred_from_context" in flags and _OH_FACILITY.search(inst):
             # Generic title (e.g. Head Clinical Unit, Lecturer) at a named oral health facility: the facility
             # itself establishes the post as oral health. Published, but kept visible for review.
@@ -259,13 +269,36 @@ def gauteng_jobcentre(src, log):
     return out
 
 
+_KZN_FACILITY = re.compile(r"\s((?:(?!Oral\b|Health\b|School\b|Dental\b)(?:[A-Z]|[a-z]{1,2}[A-Z])[\w'-]*\s){1,3}(?:Health District Office|District Office|Regional Hospital|"
+                           r"Provincial Hospital|Hospital|CHC|Community Health Centre|Clinic|Gateway Clinic))\s*$")
+
+
+def _kzn_oral_post(desc: str) -> tuple[str, str]:
+    """KZN index rows list several posts in one description, e.g.
+    'KH04/2026 Dentist (grade 1 and 2) Chief Diagnostic radiographer (grade 1 and 2) ... KwaMagwa'.
+    Return (oral health post title, facility) so the listing shows only the oral health post."""
+    body = re.sub(r"^[A-Z]{1,8}\s?\d+[./]\d{4}\s*", "", desc).strip()   # drop circular number
+    facility = ""
+    m = _KZN_FACILITY.search(body)
+    if m:
+        facility, body = m.group(1).strip(), body[:m.start()].strip()
+    else:
+        tail = re.search(r"\)\s*([A-Z][A-Za-z' -]{2,60})$", body)      # facility after the last post
+        if tail:
+            facility, body = tail.group(1).strip(), body[:tail.start() + 1].strip()
+    segments = re.split(r"(?<=\))\s+(?=[A-Z])", body)
+    title = next((seg for seg in segments if classify(seg, facility)[0]), body)
+    title = smart_title(title.strip(" -"))
+    return title[:1].upper() + title[1:], facility
+
+
 def kzn_index(src, log):
     soup = BeautifulSoup(get(src["url"]), "lxml")
     out = []
     for tr in soup.select("table tr"):
         text = " ".join(tr.get_text(" ").split())
         log["items_seen"] += 1
-        if not re.search(r"dent|oral|hygien|maxillo|orthodont|prosthodont|periodont", text, re.I):
+        if not re.search(r"\b(dental|dentist|dentists|dentistry|oral health|oral hygien\w*|maxillo-?\s?facial|orthodont\w*|prosthodont\w*|periodont\w*)\b", text, re.I):
             continue
         cat, *_ = classify(text, text)
         pdf = tr.find("a", href=re.compile(r"\.pdf$", re.I))
@@ -278,10 +311,13 @@ def kzn_index(src, log):
         hits = parse_post_blocks(body, employer="KwaZulu-Natal Department of Health", province="KwaZulu-Natal",
                                  source_id=src["id"], source_url=url, source_document=doc.name)
         if not hits:   # KZN facility circulars are not always in DPSA format -> manual review lead
-            title = re.sub(r"\s+\d{2}/\d{2}/\d{4}.*$", "", text)
-            c, fl, a_, m_ = classify(title, text)
+            desc = re.sub(r"\s+\d{2}/\d{2}/\d{4}.*$", "", text)
+            title, facility = _kzn_oral_post(desc)
+            c, fl, a_, m_ = classify(title, facility)
+            if not c:
+                continue
             hits = [Vacancy(job_title=title[:150], employer="KwaZulu-Natal Department of Health",
-                            province="KwaZulu-Natal", source_id=src["id"], source_url=url,
+                            province="KwaZulu-Natal", source_id=src["id"], source_url=url, facility=facility,
                             closing_date=parse_date(text), professional_category=c or "dentist",
                             source_document=doc.name, raw_text=body[:4000],
                             review_flags=["manual_extraction_required"] + fl)]
