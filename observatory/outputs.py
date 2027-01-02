@@ -516,7 +516,8 @@ def qa_register(db, act, wk):
 
 def _action(flags):
     acts = {"aggregator_only_needs_official_match": "Find the post in the official DPSA/departmental circular; record the official URL in manual_intake.csv.",
-            "category_inferred_from_context": "Confirm the post is an oral health post and set the category.",
+            "category_inferred_from_context": "Published: generic title in an oral health service. Check the category is right.",
+            "not_oral_health": "Excluded automatically: not an oral health post. No action unless this is wrong.",
             "missing_closing_date": "Confirm closing date from the official advert.",
             "RISK_unusual_or_fraud_signal": "Escalate to ED: possible fraudulent or unusual advert. Do not publish.",
             "conflicting_closing_date": "Check the official advert for an amendment; record the correct date.",
