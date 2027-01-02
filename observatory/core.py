@@ -110,16 +110,23 @@ class Vacancy:
 _EXCL = [re.compile(re.escape(x), re.I) for x in TAXONOMY["exclusions"]]
 
 
+def _any(patterns, text):
+    return any(re.search(p, text, re.I) for p in patterns)
+
+
 def classify(title: str, context: str = "") -> tuple[Optional[str], list[str], bool, bool]:
-    """Return (category_id, review_flags, is_academic, is_management) or (None, ...) if not oral health."""
+    """Return (category_id, review_flags, is_academic, is_management) or (None, ...) if not oral health.
+
+    1. The post TITLE is matched against oral health categories (whole words only).
+    2. Generic management / administrative / clinical titles are included only when the CONTEXT
+       (directorate, facility, institution) names an oral health service.
+    Requirements text is never used for inclusion."""
     t = " ".join(title.split())
     ctx = " ".join(context.split())
     flags: list[str] = []
-    if any(rx.search(t) for rx in _EXCL) and not re.search(r"\bdent|hygien", t, re.I):
-        return None, flags, False, False
     cat = None
     for c in TAXONOMY["categories"]:
-        if any(re.search(p, t, re.I) for p in c["title_patterns"]):
+        if _any(c["title_patterns"], t):
             cat = c["id"]
             break
     blob = f"{t} {ctx}".lower()
@@ -127,10 +134,17 @@ def classify(title: str, context: str = "") -> tuple[Optional[str], list[str], b
     is_mgmt = any(re.search(rf"\b{re.escape(k)}\b", t.lower()) for k in TAXONOMY["flags"]["management"])
     if cat is None:
         ct = TAXONOMY["context_titles"]
-        if any(re.search(p, t, re.I) for p in ct["patterns"]) and \
-           any(re.search(p, ctx, re.I) for p in ct["context_patterns"]):
-            cat = ct["academic_category"] if is_acad and not is_mgmt else ct["default_category"]
-            flags.append("category_inferred_from_context")
+        if _any(ct["context_patterns"], ctx):
+            if _any(ct["admin_patterns"], t):
+                cat = ct["admin_category"]
+            elif _any(ct["management_patterns"], t):
+                cat = ct["management_category"]
+            elif _any(ct["academic_patterns"], t):
+                cat = ct["academic_category"]
+            elif _any(ct["clinical_patterns"], t):
+                cat = ct["clinical_category"]
+            if cat:
+                flags.append("category_inferred_from_context")
     return cat, flags, is_acad, is_mgmt
 
 
@@ -296,7 +310,7 @@ def validate(v: Vacancy) -> list[str]:
 
 BLOCKING_FLAGS = {"missing_source_url", "missing_closing_date", "aggregator_only_needs_official_match",
                   "RISK_unusual_or_fraud_signal", "ai_extracted_needs_check", "conflicting_closing_date",
-                  "category_inferred_from_context"}
+                  "not_oral_health"}
 
 
 def publishable(flags: list[str]) -> bool:
@@ -428,9 +442,48 @@ def _flag(db, vid, row, flag, ts):
     db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, vid, "flagged", "review_flags", "", flag, "pipeline"))
 
 
+def reclassify_active(db: sqlite3.Connection) -> dict:
+    """Re-check every active record against the current taxonomy. Records that are no longer
+    oral health posts are excluded (kept for audit, never published); changed categories are updated."""
+    ts = now().isoformat(timespec="seconds")
+    out = {"excluded": [], "recategorised": [], "retitled": []}
+    # KZN index rows used to be stored with the whole multi-post description as the title.
+    from .adapters import _kzn_oral_post
+    for r in db.execute("SELECT vacancy_id, job_title, facility FROM vacancies WHERE source_id='kzn_health' "
+                        "AND vacancy_status IN ('active','closed') AND job_title GLOB '[A-Z]*[0-9]/[0-9][0-9][0-9][0-9] *'").fetchall():
+        title, facility = _kzn_oral_post(r["job_title"])
+        if title and title != r["job_title"]:
+            db.execute("UPDATE vacancies SET job_title=?, facility=COALESCE(NULLIF(facility,''), ?), last_updated=? "
+                       "WHERE vacancy_id=?", (title, facility, ts, r["vacancy_id"]))
+            db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "updated", "job_title",
+                       r["job_title"], title, "reclassify"))
+            out["retitled"].append(f"{r['vacancy_id']} {title}")
+    for r in db.execute("SELECT vacancy_id, job_title, facility, directorate, professional_category, review_flags, "
+                        "extraction_method FROM vacancies WHERE vacancy_status IN ('active','closed')").fetchall():
+        if r["extraction_method"] == "manual":
+            continue   # administrator-entered records keep their category
+        cat, fl, acad, mgmt = classify(r["job_title"], f"{r['facility'] or ''} {r['directorate'] or ''}")
+        if cat is None:
+            flags = sorted(set(json.loads(r["review_flags"] or "[]")) | {"not_oral_health"})
+            db.execute("UPDATE vacancies SET vacancy_status='excluded', publication_status='withheld', review_flags=?, "
+                       "last_updated=? WHERE vacancy_id=?", (json.dumps(flags), ts, r["vacancy_id"]))
+            db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "excluded", "professional_category",
+                       r["professional_category"], "not oral health", "reclassify"))
+            out["excluded"].append(f"{r['vacancy_id']} {r['job_title']}")
+        elif cat != r["professional_category"]:
+            db.execute("UPDATE vacancies SET professional_category=?, is_academic=?, is_management=?, last_updated=? "
+                       "WHERE vacancy_id=?", (cat, int(acad), int(mgmt), ts, r["vacancy_id"]))
+            db.execute("INSERT INTO audit_log VALUES (?,?,?,?,?,?,?)", (ts, r["vacancy_id"], "updated", "professional_category",
+                       r["professional_category"], cat, "reclassify"))
+            out["recategorised"].append(f"{r['vacancy_id']} {r['job_title']}: {r['professional_category']} -> {cat}")
+    db.commit()
+    return out
+
+
 def expire_closed(db: sqlite3.Connection) -> int:
     """Daily maintenance: move vacancies past their closing date to 'closed' (kept for history)."""
     ts = now().isoformat(timespec="seconds")
+    reclassify_active(db)
     rows = db.execute("SELECT vacancy_id FROM vacancies WHERE vacancy_status='active' AND closing_date<>'' "
                       "AND closing_date < ?", (today().isoformat(),)).fetchall()
     for r in rows:
